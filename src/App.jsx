@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import TestAnalysisView from "./components/TestAnalysisView";
-import DashboardView from "./components/DashboardView";
+import DashboardView, { DASHBOARD_SUBJECTS } from "./components/DashboardView";
 import AuthView from "./components/AuthView";
 import QuizView from "./components/QuizView";
 import {
@@ -28,6 +28,21 @@ import NotesView from "./components/NotesView";
 
 const SB_URL = (import.meta.env?.VITE_SUPABASE_URL || "").replace(/\/+$/, "");
 const SB_KEY = import.meta.env?.VITE_SUPABASE_ANON_KEY || "";
+
+// Helper: Match any subject card name against all valid SQL/local subject variants
+const filterQuestionsBySubject = (allQuestions, subjectName, matchList) => {
+  const allowed =
+    Array.isArray(matchList) && matchList.length > 0
+      ? matchList
+      : DASHBOARD_SUBJECTS.find(
+          (s) => s.name.trim().toLowerCase() === String(subjectName || "").trim().toLowerCase()
+        )?.match || [subjectName];
+
+  const normalized = allowed.map((m) => String(m).trim().toLowerCase());
+  return allQuestions.filter((q) =>
+    normalized.includes(String(q.subject || "").trim().toLowerCase())
+  );
+};
 
 export default function App() {
   const [dark, setDark] = useState(() => localStorage.getItem("upsc_theme") === "dark");
@@ -125,7 +140,8 @@ export default function App() {
 
   useEffect(() => {
     if (!SB_URL || !SB_KEY) return;
-    fetch(`${SB_URL}/rest/v1/mcqs?select=*&order=id.asc&limit=500`, {
+    // Raised limit from 500 to 5000 so all subjects (History, Art & Culture, Polity, etc.) load
+    fetch(`${SB_URL}/rest/v1/mcqs?select=*&order=id.asc&limit=5000`, {
       headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` },
     })
       .then((r) => (r.ok ? r.json() : []))
@@ -214,7 +230,11 @@ export default function App() {
     const bySubject = {};
     SUBJECTS.forEach((s) => (bySubject[s.name] = { attempted: 0, correct: 0 }));
     entries.forEach((e) => {
-      const subj = e.subject || "Polity & Governance";
+      const rawSubj = e.subject || "Polity & Governance";
+      const matched = DASHBOARD_SUBJECTS.find((s) =>
+        s.match.some((m) => m.trim().toLowerCase() === String(rawSubj).trim().toLowerCase())
+      );
+      const subj = matched ? matched.name : rawSubj;
       if (!bySubject[subj]) bySubject[subj] = { attempted: 0, correct: 0 };
       bySubject[subj].attempted += 1;
       if (e.isCorrect) bySubject[subj].correct += 1;
@@ -478,9 +498,13 @@ export default function App() {
               bookmarks={visibleBookmarks}
               dailyTarget={isLoggedIn ? profile.dailyTarget : 50}
               onNavigate={navigate}
-              onStartSubject={(subj) => {
-                const list = questions.filter((q) => q.subject === subj);
-                startQuiz(list.length ? list : questions, subj);
+              onStartSubject={(subj, matchList) => {
+                const list = filterQuestionsBySubject(questions, subj, matchList);
+                if (list.length === 0) {
+                  alert(`No questions found yet for "${subj}".`);
+                  return;
+                }
+                startQuiz(list, subj);
               }}
               onQuickAction={(action) => {
                 if (action === "today" || action === "resume") startQuiz(questions, "Today's Practice");
@@ -552,8 +576,22 @@ export default function App() {
                   <div
                     key={s.name}
                     onClick={() => {
-                      const list = questions.filter((q) => q.subject === s.name);
-                      startQuiz(list.length ? list : questions, `${tab === "pyq" ? "PYQ " + selectedYear : "Subject"} • ${s.name}`);
+                      let list = filterQuestionsBySubject(questions, s.name);
+                      if (tab === "pyq" && selectedYear !== "All") {
+                        list = list.filter((q) => String(q.year) === String(selectedYear));
+                      }
+                      if (list.length === 0) {
+                        alert(
+                          `No questions found for ${s.name}${
+                            tab === "pyq" && selectedYear !== "All" ? ` (${selectedYear})` : ""
+                          }.`
+                        );
+                        return;
+                      }
+                      startQuiz(
+                        list,
+                        `${tab === "pyq" ? "PYQ " + selectedYear : "Subject"} • ${s.name}`
+                      );
                     }}
                     className="glass-panel glass-interactive"
                     style={{ padding: "16px", textAlign: "center" }}
