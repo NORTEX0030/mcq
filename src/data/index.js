@@ -1,3 +1,4 @@
+import { CSAT_MCQS } from "./csat";
 import { ENVIRONMENT_MCQS } from "./subjects/environment";
 import { POLITY_MCQS } from "./subjects/polity";
 import { ECONOMY_MCQS } from "./subjects/economy";
@@ -11,6 +12,7 @@ import { GEOGRAPHY_MCQS } from "./subjects/geography";
 import { CA_2026_2027_MCQS } from "./ca_2026_2027";
 
 export const ALL_LOCAL_MCQS = [
+  ...CSAT_MCQS,
   ...ENVIRONMENT_MCQS,
   ...POLITY_MCQS,
   ...ECONOMY_MCQS,

@@ -25,6 +25,7 @@ import {
   Flag,
   Award,
   ArrowLeft,
+  Clock,
 } from "lucide-react";
 import { ALL_LOCAL_MCQS, SUBJECTS, YEARS } from "./data";
 import PrelimsHub from "./components/PrelimsHub";
@@ -34,6 +35,14 @@ import NotesView from "./components/NotesView";
 
 const SB_URL = (import.meta.env?.VITE_SUPABASE_URL || "").replace(/\/+$/, "");
 const SB_KEY = import.meta.env?.VITE_SUPABASE_ANON_KEY || "";
+
+function formatClock(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  return `${h > 0 ? `${String(h).padStart(2, "0")}:` : ""}${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+}
 
 export default function App() {
   const [dark, setDark] = useState(() => localStorage.getItem("upsc_theme") === "dark");
@@ -80,7 +89,12 @@ export default function App() {
   const [quizLabel, setQuizLabel] = useState("");
   const [currentIdx, setCurrentIdx] = useState(0);
   const [quizMode, setQuizMode] = useState("practice");
+  const [quizDurationMin, setQuizDurationMin] = useState(null);
+  const [quizEndTime, setQuizEndTime] = useState(null);
+  const [quizRemainingSec, setQuizRemainingSec] = useState(0);
   const [testSubmitted, setTestSubmitted] = useState(false);
+  const [showEndConfirm, setShowEndConfirm] = useState(false);
+  const [quizSummary, setQuizSummary] = useState(null);
 
   const [history, setHistory] = useState(() => {
     try { return JSON.parse(localStorage.getItem("upsc_history") || "{}"); } catch { return {}; }
@@ -111,6 +125,40 @@ export default function App() {
       })
       .catch(() => {});
   }, []);
+
+  // Optional Timed Mode countdown for quiz sessions
+  useEffect(() => {
+    if (tab !== "quiz" || !quizEndTime || quizSummary || testSubmitted) return;
+    const tick = () => {
+      const left = Math.floor((quizEndTime - Date.now()) / 1000);
+      if (left <= 0) {
+        setQuizRemainingSec(0);
+        const attempted = quizList.filter((q) => !!history[q.id]?.selected).length;
+        const unanswered = quizList.length - attempted;
+        const isCsat = quizList.some((q) => q.paper === "CSAT");
+        const pos = isCsat ? 2.5 : 2;
+        const neg = pos / 3;
+        const correct = quizList.filter((q) => history[q.id]?.selected === q.correct_option).length;
+        const incorrect = attempted - correct;
+        const score = Number((correct * pos - incorrect * neg).toFixed(2));
+        setQuizSummary({
+          attempted,
+          unanswered,
+          correct,
+          incorrect,
+          score,
+          maxScore: quizList.length * pos,
+          accuracy: attempted > 0 ? Math.round((correct / attempted) * 100) : 0,
+        });
+        setQuizEndTime(null);
+      } else {
+        setQuizRemainingSec(left);
+      }
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [tab, quizEndTime, quizSummary, testSubmitted, quizList, history]);
 
   const handleSaveProfile = async (updated) => {
     setProfile(updated);
@@ -195,15 +243,32 @@ export default function App() {
   const navigate = (nextTab) => {
     setTab(nextTab);
     setDrawerOpen(false);
+    setQuizSummary(null);
+    setShowEndConfirm(false);
+    if (nextTab !== "quiz") {
+      setQuizEndTime(null);
+      setQuizDurationMin(null);
+    }
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const startQuiz = (list, label, mode = "practice") => {
+  const startQuiz = (list, label, mode = "practice", durationMin = null) => {
+    if (!list || list.length === 0) return;
     setQuizList(list);
     setQuizLabel(label);
     setQuizMode(mode);
+    setQuizDurationMin(durationMin);
+    if (mode === "test" && durationMin) {
+      setQuizEndTime(Date.now() + durationMin * 60 * 1000);
+      setQuizRemainingSec(durationMin * 60);
+    } else {
+      setQuizEndTime(null);
+      setQuizRemainingSec(0);
+    }
     setCurrentIdx(0);
     setTestSubmitted(false);
+    setQuizSummary(null);
+    setShowEndConfirm(false);
     navigate("quiz");
   };
 
@@ -400,11 +465,11 @@ export default function App() {
           )}
 
           {(tab === "practice" || tab === "mock" || tab === "prelims") && (
-            <PrelimsHub questions={questions} onStartQuiz={startQuiz} />
+            <PrelimsHub questions={questions} onStartQuiz={startQuiz} onNavigate={navigate} />
           )}
 
           {tab === "ca2026" && (
-            <CA2026View t={themeTokens} questions={questions} history={history} onStartQuiz={startQuiz} />
+            <CA2026View questions={questions} history={history} bookmarks={bookmarks} onStartQuiz={startQuiz} />
           )}
 
           {tab === "notes" && (
@@ -486,11 +551,96 @@ export default function App() {
             </div>
           )}
 
-          {tab === "quiz" && currentQ && (
+          {tab === "quiz" && quizSummary ? (
+            <div className="page-enter" style={{ display: "grid", gap: "16px" }}>
+              <div className="glass-panel" style={{ padding: "24px", display: "grid", gap: "16px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+                  <div>
+                    <div style={{ fontSize: "11.5px", fontWeight: 800, color: "var(--accent)" }}>TEST SUMMARY</div>
+                    <h2 style={{ fontSize: "22px", fontWeight: 800 }}>{quizLabel}</h2>
+                  </div>
+                  <button onClick={() => navigate("home")} className="glass-btn">
+                    Back to Dashboard
+                  </button>
+                </div>
+
+                <div className="grid-4">
+                  <div className="glass-panel" style={{ padding: "14px" }}>
+                    <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>Score</div>
+                    <div style={{ fontSize: "24px", fontWeight: 800, color: "var(--accent)" }}>
+                      {quizSummary.score} / {quizSummary.maxScore}
+                    </div>
+                  </div>
+                  <div className="glass-panel" style={{ padding: "14px" }}>
+                    <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>Attempted / Unanswered</div>
+                    <div style={{ fontSize: "22px", fontWeight: 800 }}>
+                      {quizSummary.attempted} / {quizSummary.unanswered}
+                    </div>
+                  </div>
+                  <div className="glass-panel" style={{ padding: "14px" }}>
+                    <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>Correct / Incorrect</div>
+                    <div style={{ fontSize: "22px", fontWeight: 800 }}>
+                      <span style={{ color: "#16a34a" }}>{quizSummary.correct}</span> / <span style={{ color: "#dc2626" }}>{quizSummary.incorrect}</span>
+                    </div>
+                  </div>
+                  <div className="glass-panel" style={{ padding: "14px" }}>
+                    <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>Accuracy</div>
+                    <div style={{ fontSize: "24px", fontWeight: 800 }}>{quizSummary.accuracy}%</div>
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                  <button
+                    onClick={() => {
+                      setQuizSummary(null);
+                      setQuizMode("practice");
+                      setTestSubmitted(true);
+                      setCurrentIdx(0);
+                    }}
+                    className="glass-btn glass-btn-primary"
+                  >
+                    Review Answers
+                  </button>
+                  <button onClick={() => navigate("home")} className="glass-btn">
+                    Done
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : tab === "quiz" && currentQ ? (
             <div className="page-enter" style={{ display: "grid", gap: "14px" }}>
-              <button onClick={() => navigate("home")} className="glass-btn" style={{ justifySelf: "start" }}>
-                <ArrowLeft size={14} /> Back
-              </button>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                <button onClick={() => navigate("home")} className="glass-btn">
+                  <ArrowLeft size={14} /> Back
+                </button>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  <div
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "5px",
+                      padding: "6px 12px",
+                      borderRadius: "10px",
+                      background: quizEndTime ? (quizRemainingSec < 60 ? "rgba(220,38,38,0.16)" : "rgba(37,99,235,0.12)") : "var(--surface-sub)",
+                      color: quizEndTime ? (quizRemainingSec < 60 ? "#dc2626" : "var(--accent)") : "var(--text-muted)",
+                      fontSize: "12.5px",
+                      fontWeight: 800,
+                      fontVariantNumeric: "tabular-nums",
+                    }}
+                  >
+                    <Clock size={14} />
+                    {quizEndTime ? formatClock(quizRemainingSec) : quizDurationMin ? `${quizDurationMin} min` : "Untimed"}
+                  </div>
+                  <button
+                    onClick={() => setShowEndConfirm(true)}
+                    className="glass-btn"
+                    style={{ background: "rgba(220,38,38,0.12)", color: "#dc2626", borderColor: "rgba(220,38,38,0.28)" }}
+                  >
+                    End Test
+                  </button>
+                </div>
+              </div>
+
               <div className="glass-panel" style={{ padding: "20px" }}>
                 <div
                   style={{
@@ -554,18 +704,62 @@ export default function App() {
                   <button disabled={currentIdx === 0} onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))} className="glass-btn">
                     <ChevronLeft size={14} /> Prev
                   </button>
-                  {quizMode === "test" && !testSubmitted && (
-                    <button onClick={() => setTestSubmitted(true)} className="glass-btn glass-btn-primary">
-                      Submit Test
-                    </button>
-                  )}
+                  <button onClick={() => setShowEndConfirm(true)} className="glass-btn glass-btn-primary">
+                    End Test & View Score
+                  </button>
                   <button disabled={currentIdx >= quizList.length - 1} onClick={() => setCurrentIdx((i) => Math.min(quizList.length - 1, i + 1))} className="glass-btn">
                     Next <ChevronRight size={14} />
                   </button>
                 </div>
               </div>
+
+              {showEndConfirm && (() => {
+                const attempted = quizList.filter((q) => !!history[q.id]?.selected).length;
+                const unanswered = quizList.length - attempted;
+                const marked = quizList.filter((q) => reviewIds.includes(q.id)).length;
+                return (
+                  <div style={{ position: "fixed", inset: 0, zIndex: 80, background: "rgba(15,23,42,0.55)", backdropFilter: "blur(6px)", display: "flex", alignItems: "center", justifyContent: "center", padding: "16px" }}>
+                    <div className="glass-panel" style={{ width: "100%", maxWidth: "420px", padding: "22px", display: "grid", gap: "14px" }}>
+                      <h3 style={{ fontWeight: 800, fontSize: "18px" }}>End Test Confirmation</h3>
+                      <div style={{ display: "grid", gap: "8px", fontSize: "13.5px" }}>
+                        <div>Total Questions: <b>{quizList.length}</b></div>
+                        <div>Attempted: <b style={{ color: "#16a34a" }}>{attempted}</b></div>
+                        <div>Unanswered: <b style={{ color: "#dc2626" }}>{unanswered}</b></div>
+                        <div>Marked for Review: <b style={{ color: "#7c3aed" }}>{marked}</b></div>
+                      </div>
+                      <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
+                        <button onClick={() => setShowEndConfirm(false)} className="glass-btn">Continue</button>
+                        <button
+                          onClick={() => {
+                            const isCsat = quizList.some((q) => q.paper === "CSAT");
+                            const pos = isCsat ? 2.5 : 2;
+                            const neg = pos / 3;
+                            const correct = quizList.filter((q) => history[q.id]?.selected === q.correct_option).length;
+                            const incorrect = attempted - correct;
+                            const score = Number((correct * pos - incorrect * neg).toFixed(2));
+                            setQuizSummary({
+                              attempted,
+                              unanswered,
+                              correct,
+                              incorrect,
+                              score,
+                              maxScore: quizList.length * pos,
+                              accuracy: attempted > 0 ? Math.round((correct / attempted) * 100) : 0,
+                            });
+                            setQuizEndTime(null);
+                            setShowEndConfirm(false);
+                          }}
+                          className="glass-btn glass-btn-primary"
+                        >
+                          Confirm & End Test
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
-          )}
+          ) : null}
         </main>
       </div>
     </div>
