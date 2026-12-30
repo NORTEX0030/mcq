@@ -5,7 +5,6 @@ import AuthView from "./components/AuthView";
 import {
   Home,
   Target,
-  FileCheck,
   Layers,
   BookOpen,
   Newspaper,
@@ -13,7 +12,6 @@ import {
   Bookmark,
   FileText,
   User,
-  Settings,
   Sun,
   Moon,
   Flame,
@@ -113,6 +111,7 @@ export default function App() {
   const [testSubmitted, setTestSubmitted] = useState(false);
   const [showEndConfirm, setShowEndConfirm] = useState(false);
   const [quizSummary, setQuizSummary] = useState(null);
+  const [sessionAnswers, setSessionAnswers] = useState({});
 
   const [history, setHistory] = useState(() => {
     try { return JSON.parse(localStorage.getItem("upsc_history") || "{}"); } catch { return {}; }
@@ -158,12 +157,12 @@ export default function App() {
       const left = Math.floor((quizEndTime - Date.now()) / 1000);
       if (left <= 0) {
         setQuizRemainingSec(0);
-        const attempted = quizList.filter((q) => !!history[q.id]?.selected).length;
+        const attempted = quizList.filter((q) => !!sessionAnswers[q.id]?.selected).length;
         const unanswered = quizList.length - attempted;
         const isCsat = quizList.some((q) => q.paper === "CSAT");
         const pos = isCsat ? 2.5 : 2;
         const neg = pos / 3;
-        const correct = quizList.filter((q) => history[q.id]?.selected === q.correct_option).length;
+        const correct = quizList.filter((q) => sessionAnswers[q.id]?.selected === q.correct_option).length;
         const incorrect = attempted - correct;
         const score = Number((correct * pos - incorrect * neg).toFixed(2));
         setQuizSummary({
@@ -183,7 +182,7 @@ export default function App() {
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, [tab, quizEndTime, quizSummary, testSubmitted, quizList, history]);
+  }, [tab, quizEndTime, quizSummary, testSubmitted, quizList, sessionAnswers]);
 
   const handleSaveProfile = async (updated) => {
     setProfile(updated);
@@ -279,6 +278,7 @@ export default function App() {
 
   const startQuiz = (list, label, mode = "practice", durationMin = null) => {
     if (!list || list.length === 0) return;
+    setSessionAnswers({});
     setQuizList(list);
     setQuizLabel(label);
     setQuizMode(mode);
@@ -298,19 +298,20 @@ export default function App() {
   };
 
   const handleSelectOption = (q, letter) => {
-    if (quizMode === "practice" && history[q.id]?.selected) return;
+    if (quizMode === "practice" && sessionAnswers[q.id]?.selected) return;
     if (quizMode === "test" && testSubmitted) return;
-    setHistory((prev) => ({
-      ...prev,
-      [q.id]: {
-        selected: letter,
-        isCorrect: letter === q.correct_option,
-        subject: q.subject,
-        topic: q.topic || null,
-        year: q.year || null,
-        ts: Date.now(),
-      },
-    }));
+
+    const entry = {
+      selected: letter,
+      isCorrect: letter === q.correct_option,
+      subject: q.subject,
+      topic: q.topic || null,
+      year: q.year || null,
+      ts: Date.now(),
+    };
+
+    setSessionAnswers((prev) => ({ ...prev, [q.id]: entry }));
+    setHistory((prev) => ({ ...prev, [q.id]: entry }));
   };
 
   const toggleBookmark = (q) =>
@@ -322,7 +323,6 @@ export default function App() {
   const navItems = [
     { id: "home", label: "Dashboard", icon: Home },
     { id: "practice", label: "Practice Questions", icon: Target },
-    { id: "mock", label: "Mock Tests", icon: FileCheck },
     { id: "subjects", label: "Subject-wise", icon: Layers },
     { id: "pyq", label: "PYQs (Prelims)", icon: BookOpen },
     { id: "ca2026", label: "Current Affairs (CA)", icon: Newspaper },
@@ -330,11 +330,11 @@ export default function App() {
     { id: "bookmarks", label: "Bookmarks", icon: Bookmark },
     { id: "notes", label: "Revision Notes", icon: FileText },
     { id: "profile", label: "Profile", icon: User },
-    { id: "settings", label: "Settings", icon: Settings },
   ];
 
   const renderSidebarLinks = () => (
     <>
+      
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "22px", padding: "0 6px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
           <div style={{ width: "36px", height: "36px", borderRadius: "11px", background: "linear-gradient(135deg, #1d4ed8, #3b82f6)", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontWeight: 900 }}>
@@ -382,7 +382,7 @@ export default function App() {
   );
 
   const currentQ = quizList[currentIdx];
-  const reveal = currentQ && ((quizMode === "practice" && !!history[currentQ.id]?.selected) || (quizMode === "test" && testSubmitted));
+  const reveal = currentQ && ((quizMode === "practice" && !!sessionAnswers[currentQ.id]?.selected) || (quizMode === "test" && testSubmitted));
 
   return (
     <div className="app-layout">
@@ -728,7 +728,7 @@ export default function App() {
                 </div>
                 <div style={{ display: "grid", gap: "10px" }}>
                   {["A", "B", "C", "D"].map((letter) => {
-                    const picked = history[currentQ.id]?.selected === letter;
+                    const picked = sessionAnswers[currentQ.id]?.selected === letter;
                     const isCorrect = currentQ.correct_option === letter;
                     const borderColor = reveal ? (isCorrect ? "#16a34a" : picked ? "#dc2626" : "var(--glass-border)") : picked ? "var(--accent)" : "var(--glass-border)";
                     const bg = reveal ? (isCorrect ? "rgba(22,163,74,0.12)" : picked ? "rgba(220,38,38,0.12)" : "var(--glass-bg-strong)") : picked ? "rgba(37,99,235,0.12)" : "var(--glass-bg-strong)";
@@ -766,7 +766,7 @@ export default function App() {
               </div>
 
               {showEndConfirm && (() => {
-                const attempted = quizList.filter((q) => !!history[q.id]?.selected).length;
+                const attempted = quizList.filter((q) => !!sessionAnswers[q.id]?.selected).length;
                 const unanswered = quizList.length - attempted;
                 const marked = quizList.filter((q) => reviewIds.includes(q.id)).length;
                 return (
@@ -786,7 +786,7 @@ export default function App() {
                             const isCsat = quizList.some((q) => q.paper === "CSAT");
                             const pos = isCsat ? 2.5 : 2;
                             const neg = pos / 3;
-                            const correct = quizList.filter((q) => history[q.id]?.selected === q.correct_option).length;
+                            const correct = quizList.filter((q) => sessionAnswers[q.id]?.selected === q.correct_option).length;
                             const incorrect = attempted - correct;
                             const score = Number((correct * pos - incorrect * neg).toFixed(2));
                             setQuizSummary({
@@ -813,6 +813,18 @@ export default function App() {
             </div>
           ) : null}
         </main>
+      <footer
+          style={{
+            marginTop: "auto",
+            padding: "14px 20px",
+            textAlign: "right",
+            fontSize: "12px",
+            color: "var(--text-muted)",
+            borderTop: "1px solid var(--glass-border)",
+          }}
+        >
+          © {new Date().getFullYear()} Developed by Nitesh Yadav
+        </footer>
       </div>
 
       {/* Supabase Auth Modal */}
