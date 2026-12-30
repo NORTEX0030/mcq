@@ -1,28 +1,123 @@
 import React, { useState, useEffect, useMemo } from "react";
 import {
-  CheckCircle2,
-  XCircle,
+  Home,
+  BookOpen,
+  Newspaper,
+  User,
+  Sun,
+  Moon,
   Bookmark,
+  Flag,
   ChevronLeft,
   ChevronRight,
-  Database,
+  CheckCircle2,
+  XCircle,
   Search,
-  RotateCcw,
-  BookOpen,
+  Database,
   Award,
-  AlertCircle,
+  AlertTriangle,
+  TrendingUp,
+  RotateCcw,
+  Shield,
+  Target,
+  Clock,
+  Layers,
   X,
   Copy,
   Check,
+  Sparkles,
+  FileText,
+  ArrowLeft,
 } from "lucide-react";
+
+const UPSC_EXAMS = [
+  {
+    id: "CSE",
+    name: "Civil Services Examination (CSE)",
+    short: "CSE",
+    tag: "IAS • IPS • IFS • Group A/B",
+    desc: "Recruitment for IAS, IPS, Indian Foreign Service, and other Group A/B civil services.",
+  },
+  {
+    id: "IFoS",
+    name: "Indian Forest Service (IFoS)",
+    short: "IFoS",
+    tag: "Shared CSE Prelims",
+    desc: "Uses the CSE Prelims alongside a separate IFoS Main exam and interview.",
+  },
+  {
+    id: "ESE",
+    name: "Engineering Services (ESE / IES)",
+    short: "ESE / IES",
+    tag: "Technical Group A/B",
+    desc: "Technical Group A/B posts across engineering disciplines.",
+  },
+  {
+    id: "CMS",
+    name: "Combined Medical Services (CMS)",
+    short: "CMS",
+    tag: "Medical Officer Cadres",
+    desc: "Medical officer roles in central health, railways, and municipal services.",
+  },
+  {
+    id: "IES_ISS",
+    name: "Indian Economic / Statistical Service",
+    short: "IES / ISS",
+    tag: "Specialist Cadres",
+    desc: "Specialist economics and statistics cadres.",
+  },
+  {
+    id: "GEO",
+    name: "Combined Geo-Scientist Exam",
+    short: "Geo-Scientist",
+    tag: "Earth Sciences",
+    desc: "Geology, geophysics, chemistry, and hydrogeology roles.",
+  },
+  {
+    id: "CAPF",
+    name: "CAPF Assistant Commandants",
+    short: "CAPF (AC)",
+    tag: "BSF • CRPF • CISF • ITBP • SSB",
+    desc: "Officer entry for central armed police forces.",
+  },
+  {
+    id: "CDS",
+    name: "Combined Defence Services (CDS)",
+    short: "CDS",
+    tag: "Twice a Year",
+    desc: "Officer training entry for IMA, INA, AFA, and OTA.",
+  },
+  {
+    id: "NDA",
+    name: "NDA & Naval Academy (NDA & NA)",
+    short: "NDA & NA",
+    tag: "10+2 • Twice a Year",
+    desc: "10+2 entry for armed forces academies.",
+  },
+];
+
+const SUBJECTS = [
+  "Ancient History",
+  "Medieval History",
+  "Modern History",
+  "Art & Culture",
+  "Geography",
+  "Polity",
+  "Economy",
+  "Environment",
+  "Science & Tech",
+  "International Relations",
+];
+
+const YEARS = ["All", 2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017, 2016, 2015, 2014, 2013];
 
 const SAMPLE_MCQS = [
   {
     id: 1,
+    exam: "CSE",
+    year: 2024,
     subject: "Polity",
     topic: "Fundamental Rights",
-    year: 2024,
-    difficulty: "Medium",
     question:
       "With reference to the Constitution of India, consider the following statements about Article 21:\n1. It is available to both citizens and non-citizens.\n2. It protects against both arbitrary executive action and arbitrary legislative action.\nWhich of the statements given above is/are correct?",
     options: {
@@ -35,18 +130,18 @@ const SAMPLE_MCQS = [
     explanations: {
       A: "False — Statement 2 is also correct following the Maneka Gandhi case (1978).",
       B: "False — Statement 1 is also correct; Article 21 applies to every 'person', not just citizens.",
-      C: "True — Both statements are correct. Article 21 uses the word 'person' (citizens and foreigners alike), and Maneka Gandhi v. Union of India expanded it to protect against arbitrary laws as well as executive action.",
-      D: "False — Both statements are factually correct under constitutional jurisprudence.",
+      C: "True — Both statements are correct. Article 21 protects citizens and foreigners alike against arbitrary executive and legislative action.",
+      D: "False — Both statements are constitutionally correct.",
     },
     overall_explanation:
-      "In Gopalan (1950), Article 21 only protected against arbitrary executive action. Maneka Gandhi (1978) overruled this narrow view and introduced 'due process of law' standards requiring laws to be fair, just, and reasonable.",
+      "Maneka Gandhi v. Union of India (1978) expanded Article 21 to include protection against arbitrary legislation via fair, just, and reasonable procedure.",
   },
   {
     id: 2,
+    exam: "CSE",
+    year: 2023,
     subject: "Economy",
     topic: "Monetary Policy",
-    year: 2023,
-    difficulty: "Medium",
     question:
       "When the Reserve Bank of India (RBI) raises the Repo Rate, what is the most likely immediate effect in the economy?",
     options: {
@@ -57,20 +152,20 @@ const SAMPLE_MCQS = [
     },
     correct_option: "C",
     explanations: {
-      A: "False — A higher repo rate increases the cost at which commercial banks borrow short-term funds from the RBI.",
-      B: "False — Higher borrowing costs discourage credit creation, tightening rather than increasing liquidity.",
-      C: "True — Costlier credit reduces aggregate demand and money flow, which typically helps cool down inflation.",
-      D: "False — Monetary tightening contracts broad money growth rather than expanding it.",
+      A: "False — Higher repo rate makes short-term borrowing costlier for banks.",
+      B: "False — Costlier credit tightens liquidity instead of expanding it.",
+      C: "True — Higher rates moderate credit demand and typically cool inflationary pressure.",
+      D: "False — Monetary tightening contracts money growth.",
     },
     overall_explanation:
-      "The Repo Rate is the RBI's primary policy rate under the Liquidity Adjustment Facility (LAF) used to signal interest rates and manage inflation.",
+      "The Repo Rate is the RBI's benchmark policy rate under the Liquidity Adjustment Facility (LAF).",
   },
   {
     id: 3,
-    subject: "History",
-    topic: "Modern India",
-    year: 2022,
-    difficulty: "Easy",
+    exam: "CDS",
+    year: 2024,
+    subject: "Modern History",
+    topic: "Quit India Movement",
     question:
       "Which of the following movements was launched immediately after the failure of the Cripps Mission in 1942?",
     options: {
@@ -81,20 +176,20 @@ const SAMPLE_MCQS = [
     },
     correct_option: "C",
     explanations: {
-      A: "False — Launched in 1920 following the Rowlatt Act, Jallianwala Bagh massacre, and Khilafat issue.",
-      B: "False — Launched in 1930 with the Dandi March after the Purna Swaraj resolution.",
-      C: "True — The Quit India Movement (August Kranti) began in August 1942 after the Cripps Mission failed to satisfy Indian demands for complete independence.",
+      A: "False — Launched in 1920 after the Rowlatt Act and Khilafat issue.",
+      B: "False — Launched in 1930 with the Dandi March.",
+      C: "True — Quit India (August Kranti) began in August 1942 following the Cripps Mission's failure.",
       D: "False — Launched in 1905 against the Partition of Bengal.",
     },
     overall_explanation:
-      "The failure of the Cripps Mission (March 1942) led the All-India Congress Committee to pass the Quit India resolution on August 8, 1942, in Bombay.",
+      "The AICC passed the Quit India Resolution on August 8, 1942, in Bombay.",
   },
   {
     id: 4,
+    exam: "CAPF",
+    year: 2023,
     subject: "Geography",
     topic: "Indian Monsoon",
-    year: 2023,
-    difficulty: "Medium",
     question:
       "Which of the following phenomena is generally associated with a stronger-than-normal Indian Southwest Monsoon?",
     options: {
@@ -105,20 +200,20 @@ const SAMPLE_MCQS = [
     },
     correct_option: "B",
     explanations: {
-      A: "False — El Niño typically suppresses Indian monsoon rainfall by altering Walker circulation.",
-      B: "True — A positive IOD means warmer waters in the western Indian Ocean relative to the east, enhancing moisture-laden winds toward India.",
-      C: "False — A strong Mascarene High drives stronger cross-equatorial monsoon winds toward the Indian subcontinent.",
-      D: "False — A negative IOD tends to pull moisture away from India toward Australia and Indonesia.",
+      A: "False — El Niño typically suppresses Indian monsoon rainfall.",
+      B: "True — A positive IOD warms the western Indian Ocean, driving stronger moisture-laden winds toward India.",
+      C: "False — A strong Mascarene High strengthens cross-equatorial monsoon winds.",
+      D: "False — A negative IOD shifts convection away from India.",
     },
     overall_explanation:
-      "A positive IOD can even partially offset the negative impact of an El Niño year on the Indian monsoon.",
+      "A positive IOD can partially offset the drying effect of an El Niño event.",
   },
   {
     id: 5,
-    subject: "Environment",
-    topic: "Biodiversity",
+    exam: "IFoS",
     year: 2024,
-    difficulty: "Medium",
+    subject: "Environment",
+    topic: "Biodiversity Conservation",
     question:
       "Which of the following is an example of ex-situ conservation of biodiversity?",
     options: {
@@ -129,22 +224,22 @@ const SAMPLE_MCQS = [
     },
     correct_option: "C",
     explanations: {
-      A: "False — National Parks conserve species within their natural habitats (in-situ).",
+      A: "False — National Parks are in-situ (natural habitat) conservation.",
       B: "False — Wildlife Sanctuaries are in-situ protected areas.",
-      C: "True — Seed banks and cryopreservation store genetic material outside natural habitats, making them ex-situ methods.",
-      D: "False — Biosphere Reserves are large in-situ conservation landscapes.",
+      C: "True — Seed banks and cryopreservation store genetic material outside natural habitats.",
+      D: "False — Biosphere Reserves are large in-situ landscapes.",
     },
     overall_explanation:
-      "In-situ protects species where they naturally live; ex-situ removes and preserves them in controlled facilities such as zoos, botanical gardens, and gene banks.",
+      "Ex-situ conservation preserves species outside their natural ecosystems, such as gene banks and botanical gardens.",
   },
   {
     id: 6,
+    exam: "CSE",
+    year: 2023,
     subject: "Science & Tech",
     topic: "Biotechnology",
-    year: 2023,
-    difficulty: "Hard",
     question:
-      "In the context of gene editing, what is the primary role of the 'guide RNA' (gRNA) in the CRISPR-Cas9 system?",
+      "In the CRISPR-Cas9 gene editing system, what is the primary role of the 'guide RNA' (gRNA)?",
     options: {
       A: "To cut both strands of DNA directly",
       B: "To direct the Cas9 enzyme to the specific target DNA sequence",
@@ -153,69 +248,22 @@ const SAMPLE_MCQS = [
     },
     correct_option: "B",
     explanations: {
-      A: "False — The Cas9 protein acts as the molecular scissors that cleave the DNA strands.",
-      B: "True — The gRNA contains a sequence complementary to the target DNA, guiding Cas9 to the exact genomic location.",
-      C: "False — DNA repair is carried out by the cell's own repair machinery (NHEJ or HDR).",
-      D: "False — That is the role of reverse transcriptase, not guide RNA.",
+      A: "False — Cas9 is the endonuclease enzyme that cuts DNA.",
+      B: "True — gRNA matches the target DNA sequence to guide Cas9 accurately.",
+      C: "False — Cellular mechanisms (NHEJ/HDR) perform the repair.",
+      D: "False — That is reverse transcriptase.",
     },
     overall_explanation:
-      "CRISPR-Cas9 consists of two key components: the Cas9 endonuclease (cuts DNA) and the guide RNA (locates the exact sequence to cut).",
-  },
-  {
-    id: 7,
-    subject: "Anthropology",
-    topic: "Socio-Cultural Anthropology",
-    year: 2022,
-    difficulty: "Medium",
-    question:
-      "Who among the following introduced the concept of 'Participant Observation' as a cornerstone of anthropological fieldwork during the Trobriand Islands study?",
-    options: {
-      A: "A.R. Radcliffe-Brown",
-      B: "Bronislaw Malinowski",
-      C: "Claude Lévi-Strauss",
-      D: "E.B. Tylor",
-    },
-    correct_option: "B",
-    explanations: {
-      A: "False — Radcliffe-Brown pioneered Structural-Functionalism and worked on the Andaman Islanders.",
-      B: "True — Malinowski popularized long-term immersive fieldwork and participant observation in 'Argonauts of the Western Pacific' (1922).",
-      C: "False — Lévi-Strauss is the founder of Structuralism in anthropology.",
-      D: "False — E.B. Tylor was a classical evolutionist ('armchair anthropologist') known for his 1871 definition of culture.",
-    },
-    overall_explanation:
-      "Malinowski emphasized grasping 'the native's point of view' through extended residence, learning the local language, and participating in daily life.",
-  },
-  {
-    id: 8,
-    subject: "Polity",
-    topic: "Parliament",
-    year: 2021,
-    difficulty: "Easy",
-    question:
-      "Under the Indian Constitution, who has the final authority to decide whether a bill is a Money Bill or not?",
-    options: {
-      A: "President of India",
-      B: "Finance Minister",
-      C: "Speaker of the Lok Sabha",
-      D: "Chairman of the Rajya Sabha",
-    },
-    correct_option: "C",
-    explanations: {
-      A: "False — The President gives prior recommendation to introduce a Money Bill but does not certify it.",
-      B: "False — The Finance Minister introduces it but holds no certification authority.",
-      C: "True — Under Article 110(3), the Speaker of the Lok Sabha has the final decision on whether a bill is a Money Bill.",
-      D: "False — The Rajya Sabha Chairman has no authority to certify a Money Bill.",
-    },
-    overall_explanation:
-      "Article 110(3) declares the Speaker's decision final, though the Supreme Court has held that the certification can be subjected to judicial review in cases of gross constitutional violation.",
+      "CRISPR-Cas9 pairs Cas9 (molecular scissors) with guide RNA (target locator).",
   },
 ];
 
-const SQL_SCHEMA = `create table public.mcqs (
+const SQL_SCHEMA = `create table if not exists public.mcqs (
   id bigint generated always as identity primary key,
+  exam text default 'CSE',
+  year int,
   subject text not null,
   topic text,
-  year int,
   difficulty text default 'Medium',
   question text not null,
   options jsonb not null,
@@ -225,707 +273,1337 @@ const SQL_SCHEMA = `create table public.mcqs (
   created_at timestamptz default now()
 );
 
-create index idx_mcqs_subject on public.mcqs (subject);
-create index idx_mcqs_subject_topic on public.mcqs (subject, topic);
-create index idx_mcqs_year on public.mcqs (year);
-
+create index if not exists idx_mcqs_exam_year on public.mcqs (exam, year);
+create index if not exists idx_mcqs_subject on public.mcqs (subject);
 alter table public.mcqs enable row level security;
 
 create policy "Allow public read access on mcqs"
-  on public.mcqs for select
-  using (true);`;
+  on public.mcqs for select using (true);`;
 
-const SUBJECTS = [
-  "All",
-  "Polity",
-  "Economy",
-  "History",
-  "Geography",
-  "Environment",
-  "Science & Tech",
-  "Anthropology",
-];
-
-const styles = {
-  page: {
-    minHeight: "100vh",
-    backgroundColor: "#0f172a",
-    color: "#f1f5f9",
-    fontFamily:
-      "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif",
-    paddingBottom: "64px",
-  },
-  header: {
-    position: "sticky",
-    top: 0,
-    zIndex: 20,
-    backgroundColor: "rgba(15, 23, 42, 0.92)",
-    backdropFilter: "blur(10px)",
-    borderBottom: "1px solid #1e293b",
-    padding: "14px 20px",
-  },
-  headerInner: {
-    maxWidth: "980px",
-    margin: "0 auto",
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: "12px",
-  },
-  container: {
-    maxWidth: "980px",
-    margin: "0 auto",
-    padding: "24px 20px",
-  },
-  card: {
-    backgroundColor: "#1e293b",
-    border: "1px solid #334155",
-    borderRadius: "14px",
-    padding: "24px",
-    marginBottom: "18px",
-  },
-  btn: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: "6px",
-    padding: "8px 14px",
-    borderRadius: "8px",
-    border: "1px solid #334155",
-    backgroundColor: "#1e293b",
-    color: "#e2e8f0",
-    fontSize: "13px",
-    fontWeight: 600,
-    cursor: "pointer",
-  },
-  btnPrimary: {
-    backgroundColor: "#2563eb",
-    borderColor: "#3b82f6",
-    color: "#ffffff",
-  },
-  pill: (active) => ({
-    padding: "6px 13px",
-    borderRadius: "999px",
-    border: `1px solid ${active ? "#3b82f6" : "#334155"}`,
-    backgroundColor: active ? "#1d4ed8" : "#0f172a",
-    color: active ? "#ffffff" : "#cbd5e1",
-    fontSize: "12px",
-    fontWeight: 600,
-    cursor: "pointer",
-  }),
-  input: {
-    backgroundColor: "#0f172a",
-    border: "1px solid #334155",
-    borderRadius: "8px",
-    padding: "9px 12px",
-    color: "#f8fafc",
-    fontSize: "13px",
-    outline: "none",
-    width: "100%",
-    boxSizing: "border-box",
-  },
-};
+const getTheme = (dark) =>
+  dark
+    ? {
+        bg: "#0b1120",
+        surface: "#111827",
+        card: "#162033",
+        border: "#25324a",
+        text: "#f1f5f9",
+        muted: "#94a3b8",
+        accent: "#3b82f6",
+        accentSoft: "rgba(59, 130, 246, 0.14)",
+        gold: "#f59e0b",
+        goldSoft: "rgba(245, 158, 11, 0.14)",
+        green: "#22c55e",
+        greenSoft: "rgba(34, 197, 94, 0.12)",
+        red: "#ef4444",
+        redSoft: "rgba(239, 68, 68, 0.12)",
+        navBg: "rgba(17, 24, 39, 0.94)",
+      }
+    : {
+        bg: "#f4f6fb",
+        surface: "#ffffff",
+        card: "#ffffff",
+        border: "#e2e8f0",
+        text: "#0f172a",
+        muted: "#64748b",
+        accent: "#1d4ed8",
+        accentSoft: "rgba(29, 78, 216, 0.08)",
+        gold: "#d97706",
+        goldSoft: "rgba(217, 119, 6, 0.10)",
+        green: "#16a34a",
+        greenSoft: "rgba(22, 163, 74, 0.10)",
+        red: "#dc2626",
+        redSoft: "rgba(220, 38, 38, 0.09)",
+        navBg: "rgba(255, 255, 255, 0.95)",
+      };
 
 export default function App() {
+  const [dark, setDark] = useState(() => {
+    const saved = localStorage.getItem("upsc_theme");
+    return saved ? saved === "dark" : true;
+  });
+  const t = getTheme(dark);
+
+  useEffect(() => {
+    localStorage.setItem("upsc_theme", dark ? "dark" : "light");
+    document.body.style.backgroundColor = t.bg;
+  }, [dark, t.bg]);
+
   const envUrl = import.meta.env?.VITE_SUPABASE_URL || "";
   const envKey = import.meta.env?.VITE_SUPABASE_ANON_KEY || "";
-
-  const [dbUrl, setDbUrl] = useState(
-    () => localStorage.getItem("upsc_sb_url") || envUrl
-  );
-  const [dbKey, setDbKey] = useState(
-    () => localStorage.getItem("upsc_sb_key") || envKey
-  );
+  const [dbUrl, setDbUrl] = useState(() => localStorage.getItem("upsc_sb_url") || envUrl);
+  const [dbKey, setDbKey] = useState(() => localStorage.getItem("upsc_sb_key") || envKey);
   const [questions, setQuestions] = useState(SAMPLE_MCQS);
   const [dataSource, setDataSource] = useState("sample");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [showDbModal, setShowDbModal] = useState(false);
+  const [copiedSql, setCopiedSql] = useState(false);
 
-  const [subject, setSubject] = useState("All");
-  const [search, setSearch] = useState("");
-  const [onlyBookmarked, setOnlyBookmarked] = useState(false);
-  const [mode, setMode] = useState("practice"); // 'practice' | 'test'
-  const [testSubmitted, setTestSubmitted] = useState(false);
-
+  // Navigation: 'home' | 'pyq' | 'ca' | 'profile' | 'quiz'
+  const [tab, setTab] = useState("home");
+  const [selectedExam, setSelectedExam] = useState("CSE");
+  const [selectedYear, setSelectedYear] = useState("All");
+  const [selectedSubject, setSelectedSubject] = useState("All");
+  const [quizFilterLabel, setQuizFilterLabel] = useState("");
+  const [quizList, setQuizList] = useState([]);
   const [currentIdx, setCurrentIdx] = useState(0);
-  const [answers, setAnswers] = useState({});
+  const [quizMode, setQuizMode] = useState("practice"); // 'practice' | 'test'
+  const [testSubmitted, setTestSubmitted] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  // Persistent user data
+  const [history, setHistory] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("upsc_history") || "{}");
+    } catch {
+      return {};
+    }
+  });
   const [bookmarks, setBookmarks] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem("upsc_bookmarks") || "[]");
+      return JSON.parse(localStorage.getItem("upsc_bookmarks_v2") || "[]");
+    } catch {
+      return [];
+    }
+  });
+  const [reviewIds, setReviewIds] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("upsc_review_v2") || "[]");
     } catch {
       return [];
     }
   });
 
-  const [showModal, setShowModal] = useState(false);
-  const [copiedSql, setCopiedSql] = useState(false);
-
   useEffect(() => {
-    localStorage.setItem("upsc_bookmarks", JSON.stringify(bookmarks));
+    localStorage.setItem("upsc_history", JSON.stringify(history));
+  }, [history]);
+  useEffect(() => {
+    localStorage.setItem("upsc_bookmarks_v2", JSON.stringify(bookmarks));
   }, [bookmarks]);
+  useEffect(() => {
+    localStorage.setItem("upsc_review_v2", JSON.stringify(reviewIds));
+  }, [reviewIds]);
 
-  const fetchFromSupabase = async (url, key) => {
+  const fetchSupabase = async (url, key) => {
     if (!url || !key) return;
-    setLoading(true);
-    setError("");
     try {
-      const cleanUrl = url.replace(/\/+$/, "");
-      const res = await fetch(
-        `${cleanUrl}/rest/v1/mcqs?select=*&order=id.asc&limit=500`,
-        {
-          headers: {
-            apikey: key,
-            Authorization: `Bearer ${key}`,
-          },
-        }
-      );
-      if (!res.ok) throw new Error(`Supabase returned ${res.status}`);
+      const clean = url.replace(/\/+$/, "");
+      const res = await fetch(`${clean}/rest/v1/mcqs?select=*&order=id.asc&limit=500`, {
+        headers: { apikey: key, Authorization: `Bearer ${key}` },
+      });
+      if (!res.ok) throw new Error("HTTP " + res.status);
       const rows = await res.json();
       if (Array.isArray(rows) && rows.length > 0) {
         setQuestions(rows);
         setDataSource("supabase");
-        setCurrentIdx(0);
       } else {
         setDataSource("supabase-empty");
-        setError(
-          "Connected to Supabase! Your `mcqs` table is currently empty, so showing the 8 built-in sample MCQs."
-        );
         setQuestions(SAMPLE_MCQS);
       }
-    } catch (e) {
-      setError(`Could not load from Supabase (${e.message}). Using sample MCQs.`);
-      setQuestions(SAMPLE_MCQS);
+    } catch {
       setDataSource("sample");
-    } finally {
-      setLoading(false);
+      setQuestions(SAMPLE_MCQS);
     }
   };
 
   useEffect(() => {
-    if (dbUrl && dbKey) {
-      fetchFromSupabase(dbUrl, dbKey);
-    }
+    if (dbUrl && dbKey) fetchSupabase(dbUrl, dbKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const filtered = useMemo(() => {
-    return questions.filter((q) => {
-      if (subject !== "All" && q.subject !== subject) return false;
-      if (onlyBookmarked && !bookmarks.includes(q.id)) return false;
-      if (search.trim()) {
-        const s = search.toLowerCase();
-        const hay = `${q.question} ${q.topic || ""} ${q.subject || ""}`.toLowerCase();
-        if (!hay.includes(s)) return false;
-      }
-      return true;
-    });
-  }, [questions, subject, onlyBookmarked, bookmarks, search]);
+  // Analytics
+  const analytics = useMemo(() => {
+    const entries = Object.values(history);
+    const total = entries.length;
+    const correct = entries.filter((e) => e.isCorrect).length;
+    const accuracy = total > 0 ? Math.round((correct / total) * 100) : 0;
 
-  useEffect(() => {
+    const bySubject = {};
+    SUBJECTS.forEach((s) => {
+      bySubject[s] = { attempted: 0, correct: 0 };
+    });
+    entries.forEach((e) => {
+      const subj = e.subject || "Polity";
+      if (!bySubject[subj]) bySubject[subj] = { attempted: 0, correct: 0 };
+      bySubject[subj].attempted += 1;
+      if (e.isCorrect) bySubject[subj].correct += 1;
+    });
+
+    const subjectStats = Object.entries(bySubject)
+      .map(([name, val]) => ({
+        name,
+        attempted: val.attempted,
+        correct: val.correct,
+        accuracy: val.attempted > 0 ? Math.round((val.correct / val.attempted) * 100) : null,
+      }))
+      .sort((a, b) => (a.accuracy ?? 101) - (b.accuracy ?? 101));
+
+    const weakAreas = subjectStats.filter((s) => s.attempted > 0 && s.accuracy < 60);
+    const strongAreas = subjectStats.filter((s) => s.attempted > 0 && s.accuracy >= 80);
+
+    return { total, correct, accuracy, subjectStats, weakAreas, strongAreas };
+  }, [history]);
+
+  const startQuiz = (list, label) => {
+    setQuizList(list);
+    setQuizFilterLabel(label);
     setCurrentIdx(0);
-  }, [subject, onlyBookmarked, search]);
-
-  const currentQ = filtered[currentIdx];
-
-  const stats = useMemo(() => {
-    let attempted = 0;
-    let correct = 0;
-    questions.forEach((q) => {
-      if (answers[q.id]) {
-        attempted++;
-        if (answers[q.id] === q.correct_option) correct++;
-      }
-    });
-    const accuracy = attempted > 0 ? Math.round((correct / attempted) * 100) : 0;
-    return { attempted, correct, accuracy, bookmarked: bookmarks.length };
-  }, [questions, answers, bookmarks]);
-
-  const handleSelect = (letter) => {
-    if (!currentQ) return;
-    if (mode === "practice" && answers[currentQ.id]) return;
-    if (mode === "test" && testSubmitted) return;
-    setAnswers((prev) => ({ ...prev, [currentQ.id]: letter }));
+    setTestSubmitted(false);
+    setTab("quiz");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const toggleBookmark = (id) => {
+  const openFilteredPyqQuiz = (subject) => {
+    const filtered = questions.filter((q) => {
+      const examMatch = !q.exam || selectedExam === "All" || q.exam === selectedExam;
+      const yearMatch = selectedYear === "All" || q.year === Number(selectedYear);
+      const subjMatch = subject === "All" || q.subject === subject;
+      return examMatch && yearMatch && subjMatch;
+    });
+    const list = filtered.length > 0 ? filtered : questions.filter((q) => subject === "All" || q.subject === subject);
+    const label = `${selectedExam} • ${selectedYear === "All" ? "All Years" : selectedYear} • ${subject}`;
+    startQuiz(list, label);
+  };
+
+  const handleSelectOption = (q, letter) => {
+    if (quizMode === "practice" && history[q.id]?.selected) return;
+    if (quizMode === "test" && testSubmitted) return;
+    const isCorrect = letter === q.correct_option;
+    setHistory((prev) => ({
+      ...prev,
+      [q.id]: {
+        selected: letter,
+        isCorrect,
+        subject: q.subject,
+        exam: q.exam || "CSE",
+        year: q.year || null,
+        ts: Date.now(),
+      },
+    }));
+  };
+
+  const toggleBookmark = (q) => {
     setBookmarks((prev) =>
+      prev.some((b) => b.id === q.id)
+        ? prev.filter((b) => b.id !== q.id)
+        : [q, ...prev]
+    );
+  };
+
+  const toggleReview = (id) => {
+    setReviewIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
   };
 
-  const handleSaveDb = (e) => {
-    e.preventDefault();
-    localStorage.setItem("upsc_sb_url", dbUrl.trim());
-    localStorage.setItem("upsc_sb_key", dbKey.trim());
-    fetchFromSupabase(dbUrl.trim(), dbKey.trim());
-    setShowModal(false);
+  const cardStyle = {
+    backgroundColor: t.card,
+    border: `1px solid ${t.border}`,
+    borderRadius: "16px",
+    padding: "18px",
+    boxShadow: dark ? "none" : "0 2px 10px rgba(15, 23, 42, 0.04)",
   };
 
-  const copySql = () => {
-    navigator.clipboard.writeText(SQL_SCHEMA);
-    setCopiedSql(true);
-    setTimeout(() => setCopiedSql(false), 1800);
-  };
-
+  const currentQ = quizList[currentIdx];
   const reveal =
     currentQ &&
-    ((mode === "practice" && !!answers[currentQ.id]) ||
-      (mode === "test" && testSubmitted));
+    ((quizMode === "practice" && !!history[currentQ.id]?.selected) ||
+      (quizMode === "test" && testSubmitted));
 
   return (
-    <div style={styles.page}>
-      <header style={styles.header}>
-        <div style={styles.headerInner}>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-            <BookOpen size={22} color="#60a5fa" />
+    <div
+      style={{
+        minHeight: "100vh",
+        backgroundColor: t.bg,
+        color: t.text,
+        fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif",
+        paddingBottom: "88px",
+        transition: "background-color 0.2s ease, color 0.2s ease",
+      }}
+    >
+      {/* Top App Bar */}
+      <header
+        style={{
+          position: "sticky",
+          top: 0,
+          zIndex: 30,
+          backgroundColor: t.navBg,
+          backdropFilter: "blur(12px)",
+          borderBottom: `1px solid ${t.border}`,
+          padding: "12px 16px",
+        }}
+      >
+        <div
+          style={{
+            maxWidth: "1040px",
+            margin: "0 auto",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "12px",
+          }}
+        >
+          <div
+            onClick={() => setTab("home")}
+            style={{ display: "flex", alignItems: "center", gap: "10px", cursor: "pointer" }}
+          >
+            <div
+              style={{
+                width: "36px",
+                height: "36px",
+                borderRadius: "10px",
+                background: "linear-gradient(135deg, #1d4ed8, #3b82f6)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                color: "#fff",
+                fontWeight: 800,
+                fontSize: "15px",
+              }}
+            >
+              U
+            </div>
             <div>
-              <div style={{ fontWeight: 700, fontSize: "16px" }}>
-                UPSC MCQ Bank
+              <div style={{ fontWeight: 800, fontSize: "15px", letterSpacing: "-0.02em" }}>
+                UPSC Command Center
               </div>
-              <div style={{ fontSize: "11px", color: "#94a3b8" }}>
+              <div style={{ fontSize: "11px", color: t.muted }}>
                 {dataSource === "supabase"
-                  ? `Live Supabase (${questions.length} loaded)`
-                  : `Sample Bank (${SAMPLE_MCQS.length} MCQs)`}
+                  ? `Supabase Live • ${questions.length} MCQs`
+                  : "Prelims • PYQs • CA 2027"}
               </div>
             </div>
           </div>
 
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "14px",
-              fontSize: "12px",
-              color: "#cbd5e1",
-            }}
-          >
-            <span>Attempted: <b>{stats.attempted}</b></span>
-            <span>Correct: <b style={{ color: "#4ade80" }}>{stats.correct}</b></span>
-            <span>Accuracy: <b style={{ color: "#60a5fa" }}>{stats.accuracy}%</b></span>
-            <button style={styles.btn} onClick={() => setShowModal(true)}>
-              <Database size={14} />
-              {dataSource === "supabase" ? "DB Connected" : "Connect Supabase"}
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <button
+              onClick={() => setShowDbModal(true)}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                padding: "7px 11px",
+                borderRadius: "10px",
+                border: `1px solid ${t.border}`,
+                backgroundColor: t.surface,
+                color: t.text,
+                fontSize: "12px",
+                fontWeight: 600,
+                cursor: "pointer",
+              }}
+            >
+              <Database size={14} color={dataSource === "supabase" ? t.green : t.accent} />
+              <span className="hide-xs">{dataSource === "supabase" ? "Live DB" : "DB"}</span>
+            </button>
+
+            <button
+              onClick={() => setDark((d) => !d)}
+              aria-label="Toggle Light/Dark Mode"
+              style={{
+                width: "36px",
+                height: "36px",
+                borderRadius: "10px",
+                border: `1px solid ${t.border}`,
+                backgroundColor: t.surface,
+                color: t.text,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                cursor: "pointer",
+              }}
+              title={dark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            >
+              {dark ? <Sun size={18} color="#f59e0b" /> : <Moon size={18} color="#1d4ed8" />}
             </button>
           </div>
         </div>
       </header>
 
-      <main style={styles.container}>
-        {error && (
-          <div
-            style={{
-              ...styles.card,
-              padding: "12px 16px",
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-              borderColor: "#d97706",
-              backgroundColor: "rgba(217, 119, 6, 0.12)",
-              fontSize: "13px",
-              color: "#fde68a",
-            }}
-          >
-            <AlertCircle size={16} />
-            <span>{error}</span>
+      <main style={{ maxWidth: "1040px", margin: "0 auto", padding: "20px 16px" }}>
+        {/* ================= HOME DASHBOARD ================= */}
+        {tab === "home" && (
+          <div style={{ display: "grid", gap: "20px" }}>
+            {/* Hero Banner */}
+            <div
+              style={{
+                ...cardStyle,
+                background: dark
+                  ? "linear-gradient(135deg, #172554 0%, #0f172a 100%)"
+                  : "linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 100%)",
+                color: "#ffffff",
+                border: "none",
+                padding: "26px 22px",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12px", opacity: 0.9, marginBottom: "8px", fontWeight: 600 }}>
+                <Sparkles size={14} /> UPSC ALL-EXAM PRELIMS ARCHIVE
+              </div>
+              <h1 style={{ fontSize: "clamp(22px, 4vw, 30px)", fontWeight: 800, marginBottom: "8px", lineHeight: 1.2 }}>
+                Master Every UPSC Exam with Precision
+              </h1>
+              <p style={{ fontSize: "14px", opacity: 0.88, maxWidth: "600px", lineHeight: 1.55, marginBottom: "18px" }}>
+                Curated PYQs across CSE, IFoS, ESE, CMS, IES/ISS, Geo-Scientist, CAPF, CDS & NDA — complete with option-by-option True/False explanations and automatic weak-area tracking.
+              </p>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
+                <button
+                  onClick={() => setTab("pyq")}
+                  style={{
+                    padding: "10px 18px",
+                    borderRadius: "10px",
+                    border: "none",
+                    backgroundColor: "#ffffff",
+                    color: "#1e3a8a",
+                    fontWeight: 700,
+                    fontSize: "13px",
+                    cursor: "pointer",
+                  }}
+                >
+                  Explore PYQs →
+                </button>
+                <button
+                  onClick={() => setTab("ca")}
+                  style={{
+                    padding: "10px 18px",
+                    borderRadius: "10px",
+                    border: "1px solid rgba(255,255,255,0.35)",
+                    backgroundColor: "rgba(255,255,255,0.12)",
+                    color: "#ffffff",
+                    fontWeight: 600,
+                    fontSize: "13px",
+                    cursor: "pointer",
+                  }}
+                >
+                  Current Affairs 2027
+                </button>
+              </div>
+            </div>
+
+            {/* Key Stats Strip */}
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+                gap: "12px",
+              }}
+            >
+              {[
+                { label: "Total Solved", val: analytics.total, icon: Target, color: t.accent },
+                { label: "Accuracy", val: `${analytics.accuracy}%`, icon: TrendingUp, color: t.green },
+                { label: "For Review", val: reviewIds.length, icon: Flag, color: t.gold },
+                { label: "Bookmarked", val: bookmarks.length, icon: Bookmark, color: "#8b5cf6" },
+              ].map((stat) => (
+                <div key={stat.label} style={{ ...cardStyle, padding: "16px" }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "8px" }}>
+                    <span style={{ fontSize: "12px", color: t.muted, fontWeight: 600 }}>{stat.label}</span>
+                    <stat.icon size={16} color={stat.color} />
+                  </div>
+                  <div style={{ fontSize: "24px", fontWeight: 800 }}>{stat.val}</div>
+                </div>
+              ))}
+            </div>
+
+            {/* Quick Action Cards (Weak Areas + Review Queue) */}
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+                gap: "12px",
+              }}
+            >
+              <div style={cardStyle}>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 700, marginBottom: "10px" }}>
+                  <AlertTriangle size={17} color={t.red} /> Priority Weak Areas
+                </div>
+                {analytics.weakAreas.length === 0 ? (
+                  <p style={{ fontSize: "13px", color: t.muted, lineHeight: 1.5 }}>
+                    Solve more MCQs to unlock automatic weak-area diagnostics (subjects below 60% accuracy appear here).
+                  </p>
+                ) : (
+                  <div style={{ display: "grid", gap: "8px" }}>
+                    {analytics.weakAreas.slice(0, 3).map((w) => (
+                      <div
+                        key={w.name}
+                        onClick={() => openFilteredPyqQuiz(w.name)}
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          padding: "8px 12px",
+                          borderRadius: "10px",
+                          backgroundColor: t.redSoft,
+                          cursor: "pointer",
+                          fontSize: "13px",
+                        }}
+                      >
+                        <span style={{ fontWeight: 600 }}>{w.name}</span>
+                        <span style={{ color: t.red, fontWeight: 700 }}>{w.accuracy}%</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div style={cardStyle}>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 700, marginBottom: "10px" }}>
+                  <Flag size={17} color={t.gold} /> Final Check / Review Queue
+                </div>
+                <p style={{ fontSize: "13px", color: t.muted, lineHeight: 1.5, marginBottom: "12px" }}>
+                  {reviewIds.length === 0
+                    ? "Flag any tricky question during practice to revisit it together during final revision."
+                    : `You have ${reviewIds.length} question(s) marked for focused final checking.`}
+                </p>
+                {reviewIds.length > 0 && (
+                  <button
+                    onClick={() =>
+                      startQuiz(
+                        questions.filter((q) => reviewIds.includes(q.id)),
+                        "Final Check • Marked for Review"
+                      )
+                    }
+                    style={{
+                      padding: "8px 14px",
+                      borderRadius: "9px",
+                      border: "none",
+                      backgroundColor: t.gold,
+                      color: "#fff",
+                      fontWeight: 700,
+                      fontSize: "12px",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Revise Flagged Questions
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Exams Grid Preview */}
+            <div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
+                <h2 style={{ fontSize: "17px", fontWeight: 800 }}>UPSC Exams Covered</h2>
+                <button
+                  onClick={() => setTab("pyq")}
+                  style={{ background: "none", border: "none", color: t.accent, fontWeight: 700, fontSize: "13px", cursor: "pointer" }}
+                >
+                  View all →
+                </button>
+              </div>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))",
+                  gap: "12px",
+                }}
+              >
+                {UPSC_EXAMS.map((ex) => (
+                  <div
+                    key={ex.id}
+                    onClick={() => {
+                      setSelectedExam(ex.id);
+                      setTab("pyq");
+                    }}
+                    style={{
+                      ...cardStyle,
+                      padding: "14px 16px",
+                      cursor: "pointer",
+                      transition: "transform 0.15s ease",
+                    }}
+                  >
+                    <div style={{ fontSize: "11px", fontWeight: 700, color: t.accent, marginBottom: "4px" }}>
+                      {ex.tag}
+                    </div>
+                    <div style={{ fontWeight: 700, fontSize: "14px", marginBottom: "4px" }}>
+                      {ex.name}
+                    </div>
+                    <div style={{ fontSize: "12px", color: t.muted, lineHeight: 1.4 }}>
+                      {ex.desc}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         )}
 
-        {/* Filter Bar */}
-        <div style={{ ...styles.card, padding: "16px" }}>
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: "8px",
-              marginBottom: "12px",
-            }}
-          >
-            {SUBJECTS.map((s) => (
-              <button
-                key={s}
-                style={styles.pill(subject === s)}
-                onClick={() => setSubject(s)}
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              alignItems: "center",
-              gap: "10px",
-            }}
-          >
-            <div style={{ position: "relative", flex: "1 1 220px" }}>
-              <Search
-                size={14}
-                color="#64748b"
-                style={{ position: "absolute", left: "10px", top: "11px" }}
-              />
-              <input
-                style={{ ...styles.input, paddingLeft: "32px" }}
-                placeholder="Search topic, keyword, or question..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
+        {/* ================= PYQ SECTION ================= */}
+        {tab === "pyq" && (
+          <div style={{ display: "grid", gap: "18px" }}>
+            <div>
+              <h1 style={{ fontSize: "22px", fontWeight: 800, marginBottom: "4px" }}>
+                Previous Year Questions (PYQ)
+              </h1>
+              <p style={{ fontSize: "13px", color: t.muted }}>
+                Select an exam, pick a year, and launch any subject.
+              </p>
             </div>
 
-            <button
-              style={styles.pill(onlyBookmarked)}
-              onClick={() => setOnlyBookmarked((v) => !v)}
-            >
-              <Bookmark size={12} style={{ verticalAlign: "middle", marginRight: 4 }} />
-              Bookmarked ({stats.bookmarked})
-            </button>
+            {/* Exam Selector */}
+            <div style={{ ...cardStyle, padding: "14px" }}>
+              <div style={{ fontSize: "11px", fontWeight: 700, color: t.muted, textTransform: "uppercase", marginBottom: "8px", letterSpacing: "0.05em" }}>
+                1. Choose UPSC Exam
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                {UPSC_EXAMS.map((ex) => {
+                  const active = selectedExam === ex.id;
+                  return (
+                    <button
+                      key={ex.id}
+                      onClick={() => setSelectedExam(ex.id)}
+                      style={{
+                        padding: "7px 13px",
+                        borderRadius: "999px",
+                        border: `1px solid ${active ? t.accent : t.border}`,
+                        backgroundColor: active ? t.accent : t.surface,
+                        color: active ? "#fff" : t.text,
+                        fontSize: "12px",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                      }}
+                    >
+                      {ex.short}
+                    </button>
+                  );
+                })}
+              </div>
+              <div style={{ fontSize: "12px", color: t.muted, marginTop: "8px" }}>
+                {UPSC_EXAMS.find((e) => e.id === selectedExam)?.desc}
+              </div>
+            </div>
 
-            <button
-              style={styles.pill(mode === "practice")}
-              onClick={() => {
-                setMode("practice");
-                setTestSubmitted(false);
-              }}
-            >
-              Practice Mode
-            </button>
-            <button
-              style={styles.pill(mode === "test")}
-              onClick={() => {
-                setMode("test");
-                setTestSubmitted(false);
-              }}
-            >
-              Test Mode
-            </button>
+            {/* Year Selector ABOVE subjects */}
+            <div style={{ ...cardStyle, padding: "14px" }}>
+              <div style={{ fontSize: "11px", fontWeight: 700, color: t.muted, textTransform: "uppercase", marginBottom: "8px", letterSpacing: "0.05em" }}>
+                2. Select Year
+              </div>
+              <div style={{ display: "flex", gap: "8px", overflowX: "auto", paddingBottom: "4px" }}>
+                {YEARS.map((y) => {
+                  const active = selectedYear === y;
+                  return (
+                    <button
+                      key={y}
+                      onClick={() => setSelectedYear(y)}
+                      style={{
+                        flexShrink: 0,
+                        padding: "7px 14px",
+                        borderRadius: "9px",
+                        border: `1px solid ${active ? t.gold : t.border}`,
+                        backgroundColor: active ? t.goldSoft : t.surface,
+                        color: active ? t.gold : t.text,
+                        fontSize: "13px",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                      }}
+                    >
+                      {y}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-            <button
-              style={styles.btn}
-              onClick={() => {
-                setAnswers({});
-                setTestSubmitted(false);
-              }}
-              title="Reset attempts"
-            >
-              <RotateCcw size={13} /> Reset
-            </button>
-          </div>
-        </div>
+            {/* Subjects Grid */}
+            <div>
+              <div style={{ fontSize: "11px", fontWeight: 700, color: t.muted, textTransform: "uppercase", marginBottom: "10px", letterSpacing: "0.05em" }}>
+                3. Select Subject ({selectedExam} • {selectedYear === "All" ? "All Years" : selectedYear})
+              </div>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
+                  gap: "12px",
+                }}
+              >
+                <div
+                  onClick={() => openFilteredPyqQuiz("All")}
+                  style={{
+                    ...cardStyle,
+                    cursor: "pointer",
+                    borderColor: t.accent,
+                    backgroundColor: t.accentSoft,
+                  }}
+                >
+                  <div style={{ fontSize: "11px", fontWeight: 700, color: t.accent, marginBottom: "4px" }}>
+                    FULL MIX
+                  </div>
+                  <div style={{ fontWeight: 800, fontSize: "15px" }}>All 10 Subjects</div>
+                  <div style={{ fontSize: "12px", color: t.muted, marginTop: "4px" }}>
+                    Practice combined set →
+                  </div>
+                </div>
 
-        {/* Question Card */}
-        {loading ? (
-          <div style={{ ...styles.card, textAlign: "center", color: "#94a3b8" }}>
-            Loading questions from Supabase...
+                {SUBJECTS.map((subj) => {
+                  const st = analytics.subjectStats.find((s) => s.name === subj);
+                  return (
+                    <div
+                      key={subj}
+                      onClick={() => openFilteredPyqQuiz(subj)}
+                      style={{ ...cardStyle, cursor: "pointer" }}
+                    >
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                        <span style={{ fontSize: "11px", fontWeight: 700, color: t.gold }}>
+                          {selectedYear === "All" ? "ALL YEARS" : selectedYear}
+                        </span>
+                        {st?.accuracy !== null && (
+                          <span
+                            style={{
+                              fontSize: "11px",
+                              fontWeight: 700,
+                              color: st.accuracy >= 80 ? t.green : st.accuracy >= 60 ? t.gold : t.red,
+                            }}
+                          >
+                            {st.accuracy}% acc
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ fontWeight: 700, fontSize: "14px" }}>{subj}</div>
+                      <div style={{ fontSize: "11.5px", color: t.muted, marginTop: "4px" }}>
+                        {st?.attempted || 0} attempted
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
-        ) : !currentQ ? (
-          <div style={{ ...styles.card, textAlign: "center", color: "#94a3b8" }}>
-            No questions match your current filter.
-          </div>
-        ) : (
-          <div style={styles.card}>
+        )}
+
+        {/* ================= CURRENT AFFAIRS 2027 ================= */}
+        {tab === "ca" && (
+          <div style={{ display: "grid", gap: "18px" }}>
+            <div style={cardStyle}>
+              <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "999px", backgroundColor: t.goldSoft, color: t.gold, fontSize: "11px", fontWeight: 800, marginBottom: "10px" }}>
+                <Clock size={12} /> UPSC 2027 EDITION
+              </div>
+              <h1 style={{ fontSize: "22px", fontWeight: 800, marginBottom: "6px" }}>
+                Current Affairs Section 2027
+              </h1>
+              <p style={{ fontSize: "13px", color: t.muted, lineHeight: 1.55 }}>
+                Subject-wise Current Affairs MCQs compiled from PDFs will appear here with statement-by-statement explanations. Until you share the PDFs, each module is marked <strong>Coming Soon</strong>.
+              </p>
+            </div>
+
             <div
               style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                flexWrap: "wrap",
-                gap: "8px",
-                marginBottom: "16px",
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+                gap: "12px",
               }}
             >
-              <div style={{ display: "flex", gap: "8px", alignItems: "center", fontSize: "12px" }}>
-                <span style={{ color: "#60a5fa", fontWeight: 700 }}>
-                  Q {currentIdx + 1} / {filtered.length}
-                </span>
-                <span style={{ background: "#0f172a", padding: "3px 8px", borderRadius: "6px", border: "1px solid #334155" }}>
-                  {currentQ.subject}
-                </span>
-                {currentQ.topic && (
-                  <span style={{ color: "#94a3b8" }}>{currentQ.topic}</span>
-                )}
-                {currentQ.year && (
-                  <span style={{ color: "#fbbf24" }}>PYQ {currentQ.year}</span>
-                )}
+              {SUBJECTS.map((subj) => (
+                <div
+                  key={subj}
+                  style={{
+                    ...cardStyle,
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "space-between",
+                    gap: "12px",
+                    opacity: 0.92,
+                  }}
+                >
+                  <div>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+                      <FileText size={18} color={t.accent} />
+                      <span
+                        style={{
+                          fontSize: "10.5px",
+                          fontWeight: 800,
+                          padding: "3px 8px",
+                          borderRadius: "999px",
+                          backgroundColor: t.goldSoft,
+                          color: t.gold,
+                        }}
+                      >
+                        COMING SOON
+                      </span>
+                    </div>
+                    <div style={{ fontWeight: 700, fontSize: "15px" }}>{subj}</div>
+                    <div style={{ fontSize: "12px", color: t.muted, marginTop: "4px" }}>
+                      PDF-based CA 2027 MCQ bank
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ================= QUIZ / PRACTICE VIEW ================= */}
+        {tab === "quiz" && (
+          <div style={{ display: "grid", gap: "14px" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "10px" }}>
+              <button
+                onClick={() => setTab("pyq")}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  padding: "7px 12px",
+                  borderRadius: "9px",
+                  border: `1px solid ${t.border}`,
+                  backgroundColor: t.surface,
+                  color: t.text,
+                  fontSize: "12px",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                <ArrowLeft size={14} /> Back to PYQ
+              </button>
+
+              <div style={{ fontSize: "12px", color: t.muted, fontWeight: 600 }}>
+                {quizFilterLabel}
               </div>
 
+              <div style={{ display: "flex", gap: "6px" }}>
+                {["practice", "test"].map((m) => (
+                  <button
+                    key={m}
+                    onClick={() => {
+                      setQuizMode(m);
+                      setTestSubmitted(false);
+                    }}
+                    style={{
+                      padding: "6px 11px",
+                      borderRadius: "8px",
+                      border: `1px solid ${quizMode === m ? t.accent : t.border}`,
+                      backgroundColor: quizMode === m ? t.accent : t.surface,
+                      color: quizMode === m ? "#fff" : t.text,
+                      fontSize: "11.5px",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                      textTransform: "capitalize",
+                    }}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {!currentQ ? (
+              <div style={{ ...cardStyle, textAlign: "center", color: t.muted }}>
+                No questions found for this selection.
+              </div>
+            ) : (
+              <div style={cardStyle}>
+                <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "10px", marginBottom: "16px" }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", fontSize: "12px" }}>
+                    <span style={{ color: t.accent, fontWeight: 800 }}>
+                      Q {currentIdx + 1} / {quizList.length}
+                    </span>
+                    <span style={{ padding: "2px 8px", borderRadius: "6px", backgroundColor: t.accentSoft, color: t.accent, fontWeight: 700 }}>
+                      {currentQ.subject}
+                    </span>
+                    {currentQ.year && (
+                      <span style={{ padding: "2px 8px", borderRadius: "6px", backgroundColor: t.goldSoft, color: t.gold, fontWeight: 700 }}>
+                        {currentQ.exam || "CSE"} {currentQ.year}
+                      </span>
+                    )}
+                  </div>
+
+                  <div style={{ display: "flex", gap: "8px" }}>
+                    <button
+                      onClick={() => toggleReview(currentQ.id)}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "5px",
+                        padding: "6px 10px",
+                        borderRadius: "8px",
+                        border: `1px solid ${reviewIds.includes(currentQ.id) ? t.gold : t.border}`,
+                        backgroundColor: reviewIds.includes(currentQ.id) ? t.goldSoft : t.surface,
+                        color: reviewIds.includes(currentQ.id) ? t.gold : t.text,
+                        fontSize: "12px",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                      }}
+                    >
+                      <Flag size={13} fill={reviewIds.includes(currentQ.id) ? t.gold : "none"} />
+                      {reviewIds.includes(currentQ.id) ? "In Review" : "Review"}
+                    </button>
+
+                    <button
+                      onClick={() => toggleBookmark(currentQ)}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "5px",
+                        padding: "6px 10px",
+                        borderRadius: "8px",
+                        border: `1px solid ${bookmarks.some((b) => b.id === currentQ.id) ? "#8b5cf6" : t.border}`,
+                        backgroundColor: bookmarks.some((b) => b.id === currentQ.id) ? "rgba(139,92,246,0.14)" : t.surface,
+                        color: bookmarks.some((b) => b.id === currentQ.id) ? "#8b5cf6" : t.text,
+                        fontSize: "12px",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                      }}
+                    >
+                      <Bookmark size={13} fill={bookmarks.some((b) => b.id === currentQ.id) ? "#8b5cf6" : "none"} />
+                      {bookmarks.some((b) => b.id === currentQ.id) ? "Saved" : "Bookmark"}
+                    </button>
+                  </div>
+                </div>
+
+                <div style={{ fontSize: "16px", lineHeight: 1.65, whiteSpace: "pre-line", marginBottom: "18px", fontWeight: 500 }}>
+                  {currentQ.question}
+                </div>
+
+                <div style={{ display: "grid", gap: "10px" }}>
+                  {["A", "B", "C", "D"].map((letter) => {
+                    const picked = history[currentQ.id]?.selected === letter;
+                    const isCorrect = currentQ.correct_option === letter;
+                    let border = t.border;
+                    let bg = t.surface;
+                    if (reveal) {
+                      if (isCorrect) {
+                        border = t.green;
+                        bg = t.greenSoft;
+                      } else if (picked && !isCorrect) {
+                        border = t.red;
+                        bg = t.redSoft;
+                      }
+                    } else if (picked) {
+                      border = t.accent;
+                      bg = t.accentSoft;
+                    }
+
+                    return (
+                      <div
+                        key={letter}
+                        onClick={() => handleSelectOption(currentQ, letter)}
+                        style={{
+                          border: `1.5px solid ${border}`,
+                          backgroundColor: bg,
+                          borderRadius: "12px",
+                          padding: "13px 15px",
+                          cursor: "pointer",
+                        }}
+                      >
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "10px" }}>
+                          <div style={{ display: "flex", gap: "10px" }}>
+                            <span style={{ fontWeight: 800, color: t.accent, minWidth: "18px" }}>{letter}.</span>
+                            <span style={{ fontSize: "14px", lineHeight: 1.5 }}>{currentQ.options?.[letter]}</span>
+                          </div>
+                          {reveal && isCorrect && <CheckCircle2 size={18} color={t.green} />}
+                          {reveal && picked && !isCorrect && <XCircle size={18} color={t.red} />}
+                        </div>
+
+                        {reveal && currentQ.explanations?.[letter] && (
+                          <div
+                            style={{
+                              marginTop: "8px",
+                              paddingTop: "8px",
+                              borderTop: `1px dashed ${t.border}`,
+                              fontSize: "12.5px",
+                              color: isCorrect ? t.green : t.muted,
+                              lineHeight: 1.5,
+                            }}
+                          >
+                            {currentQ.explanations[letter]}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {reveal && currentQ.overall_explanation && (
+                  <div
+                    style={{
+                      marginTop: "16px",
+                      padding: "14px",
+                      borderRadius: "12px",
+                      backgroundColor: t.accentSoft,
+                      border: `1px solid ${t.accent}`,
+                      fontSize: "13px",
+                      lineHeight: 1.6,
+                    }}
+                  >
+                    <div style={{ fontWeight: 800, color: t.accent, marginBottom: "4px", display: "flex", alignItems: "center", gap: "6px" }}>
+                      <Award size={15} /> Key Takeaway
+                    </div>
+                    {currentQ.overall_explanation}
+                  </div>
+                )}
+
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "20px", paddingTop: "14px", borderTop: `1px solid ${t.border}` }}>
+                  <button
+                    disabled={currentIdx === 0}
+                    onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "5px",
+                      padding: "8px 14px",
+                      borderRadius: "9px",
+                      border: `1px solid ${t.border}`,
+                      backgroundColor: t.surface,
+                      color: t.text,
+                      opacity: currentIdx === 0 ? 0.45 : 1,
+                      cursor: "pointer",
+                      fontWeight: 700,
+                      fontSize: "13px",
+                    }}
+                  >
+                    <ChevronLeft size={15} /> Prev
+                  </button>
+
+                  {quizMode === "test" && !testSubmitted && (
+                    <button
+                      onClick={() => setTestSubmitted(true)}
+                      style={{
+                        padding: "8px 16px",
+                        borderRadius: "9px",
+                        border: "none",
+                        backgroundColor: t.accent,
+                        color: "#fff",
+                        fontWeight: 700,
+                        fontSize: "13px",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Submit & Check
+                    </button>
+                  )}
+
+                  <button
+                    disabled={currentIdx >= quizList.length - 1}
+                    onClick={() => setCurrentIdx((i) => Math.min(quizList.length - 1, i + 1))}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "5px",
+                      padding: "8px 14px",
+                      borderRadius: "9px",
+                      border: `1px solid ${t.border}`,
+                      backgroundColor: t.surface,
+                      color: t.text,
+                      opacity: currentIdx >= quizList.length - 1 ? 0.45 : 1,
+                      cursor: "pointer",
+                      fontWeight: 700,
+                      fontSize: "13px",
+                    }}
+                  >
+                    Next <ChevronRight size={15} />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ================= PROFILE & ANALYTICS ================= */}
+        {tab === "profile" && (
+          <div style={{ display: "grid", gap: "18px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+              <div>
+                <h1 style={{ fontSize: "22px", fontWeight: 800 }}>Performance Profile</h1>
+                <p style={{ fontSize: "13px", color: t.muted }}>
+                  Accuracy diagnostics, weak areas, final review queue & permanent bookmarks.
+                </p>
+              </div>
               <button
-                style={styles.btn}
-                onClick={() => toggleBookmark(currentQ.id)}
+                onClick={() => {
+                  if (window.confirm("Reset all saved MCQ attempt history?")) {
+                    setHistory({});
+                  }
+                }}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  padding: "7px 12px",
+                  borderRadius: "9px",
+                  border: `1px solid ${t.border}`,
+                  backgroundColor: t.surface,
+                  color: t.text,
+                  fontSize: "12px",
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
               >
-                <Bookmark
-                  size={14}
-                  fill={bookmarks.includes(currentQ.id) ? "#f59e0b" : "none"}
-                  color={bookmarks.includes(currentQ.id) ? "#f59e0b" : "#cbd5e1"}
-                />
-                {bookmarks.includes(currentQ.id) ? "Saved" : "Save"}
+                <RotateCcw size={13} /> Reset Stats
               </button>
             </div>
 
-            <div
-              style={{
-                fontSize: "16px",
-                lineHeight: 1.65,
-                whiteSpace: "pre-line",
-                marginBottom: "20px",
-                color: "#f8fafc",
-              }}
-            >
-              {currentQ.question}
+            {/* Subject Accuracy Bars */}
+            <div style={cardStyle}>
+              <h2 style={{ fontSize: "15px", fontWeight: 800, marginBottom: "14px" }}>
+                Subject-Wise Accuracy & Focus Areas
+              </h2>
+              <div style={{ display: "grid", gap: "12px" }}>
+                {analytics.subjectStats.map((s) => {
+                  const barColor =
+                    s.accuracy === null
+                      ? t.border
+                      : s.accuracy >= 80
+                      ? t.green
+                      : s.accuracy >= 60
+                      ? t.gold
+                      : t.red;
+                  return (
+                    <div key={s.name}>
+                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", marginBottom: "4px" }}>
+                        <span style={{ fontWeight: 600 }}>{s.name}</span>
+                        <span style={{ color: t.muted, fontWeight: 600 }}>
+                          {s.accuracy === null ? "Not attempted" : `${s.accuracy}% (${s.correct}/${s.attempted})`}
+                        </span>
+                      </div>
+                      <div style={{ height: "8px", borderRadius: "999px", backgroundColor: t.bg, overflow: "hidden" }}>
+                        <div
+                          style={{
+                            width: `${s.accuracy ?? 0}%`,
+                            height: "100%",
+                            backgroundColor: barColor,
+                            borderRadius: "999px",
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
 
-            <div style={{ display: "grid", gap: "10px" }}>
-              {["A", "B", "C", "D"].map((letter) => {
-                const text = currentQ.options?.[letter];
-                const picked = answers[currentQ.id] === letter;
-                const isCorrect = currentQ.correct_option === letter;
-
-                let borderColor = "#334155";
-                let bg = "#0f172a";
-                if (reveal) {
-                  if (isCorrect) {
-                    borderColor = "#22c55e";
-                    bg = "rgba(34, 197, 94, 0.12)";
-                  } else if (picked && !isCorrect) {
-                    borderColor = "#ef4444";
-                    bg = "rgba(239, 68, 68, 0.12)";
-                  }
-                } else if (picked) {
-                  borderColor = "#3b82f6";
-                  bg = "rgba(59, 130, 246, 0.16)";
-                }
-
-                return (
-                  <div
-                    key={letter}
-                    onClick={() => handleSelect(letter)}
+            {/* Permanent Bookmarks */}
+            <div style={cardStyle}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
+                <h2 style={{ fontSize: "15px", fontWeight: 800, display: "flex", alignItems: "center", gap: "7px" }}>
+                  <Bookmark size={16} color="#8b5cf6" /> Permanent Bookmarks ({bookmarks.length})
+                </h2>
+                {bookmarks.length > 0 && (
+                  <button
+                    onClick={() => startQuiz(bookmarks, "Permanent Bookmarks")}
                     style={{
-                      border: `1px solid ${borderColor}`,
-                      backgroundColor: bg,
-                      borderRadius: "10px",
-                      padding: "13px 16px",
+                      padding: "6px 12px",
+                      borderRadius: "8px",
+                      border: "none",
+                      backgroundColor: "#8b5cf6",
+                      color: "#fff",
+                      fontSize: "12px",
+                      fontWeight: 700,
                       cursor: "pointer",
-                      transition: "all 0.15s ease",
                     }}
                   >
+                    Practice All
+                  </button>
+                )}
+              </div>
+              {bookmarks.length === 0 ? (
+                <p style={{ fontSize: "13px", color: t.muted }}>
+                  No bookmarked questions yet. Tap "Bookmark" on any question to save it here permanently until removed.
+                </p>
+              ) : (
+                <div style={{ display: "grid", gap: "10px" }}>
+                  {bookmarks.map((b) => (
                     <div
+                      key={b.id}
                       style={{
+                        padding: "12px",
+                        borderRadius: "10px",
+                        border: `1px solid ${t.border}`,
+                        backgroundColor: t.surface,
                         display: "flex",
-                        alignItems: "flex-start",
                         justifyContent: "space-between",
+                        alignItems: "flex-start",
                         gap: "12px",
                       }}
                     >
-                      <div style={{ display: "flex", gap: "10px", alignItems: "flex-start" }}>
-                        <span
-                          style={{
-                            fontWeight: 700,
-                            fontSize: "13px",
-                            color: "#93c5fd",
-                            minWidth: "20px",
-                          }}
-                        >
-                          {letter}.
-                        </span>
-                        <span style={{ fontSize: "14px", lineHeight: 1.5 }}>
-                          {text}
-                        </span>
+                      <div style={{ fontSize: "13px", lineHeight: 1.5, flex: 1 }}>
+                        <div style={{ fontSize: "11px", fontWeight: 700, color: t.accent, marginBottom: "3px" }}>
+                          {b.subject} {b.year ? `• ${b.exam || "CSE"} ${b.year}` : ""}
+                        </div>
+                        {b.question.slice(0, 140)}{b.question.length > 140 ? "..." : ""}
                       </div>
-                      {reveal && isCorrect && (
-                        <CheckCircle2 size={18} color="#4ade80" style={{ flexShrink: 0 }} />
-                      )}
-                      {reveal && picked && !isCorrect && (
-                        <XCircle size={18} color="#f87171" style={{ flexShrink: 0 }} />
-                      )}
-                    </div>
-
-                    {reveal && currentQ.explanations?.[letter] && (
-                      <div
+                      <button
+                        onClick={() => toggleBookmark(b)}
                         style={{
-                          marginTop: "8px",
-                          paddingTop: "8px",
-                          borderTop: "1px dashed #334155",
-                          fontSize: "12.5px",
-                          lineHeight: 1.5,
-                          color: isCorrect ? "#bbf7d0" : "#cbd5e1",
+                          padding: "5px 9px",
+                          borderRadius: "7px",
+                          border: `1px solid ${t.border}`,
+                          background: "transparent",
+                          color: t.red,
+                          fontSize: "11px",
+                          fontWeight: 700,
+                          cursor: "pointer",
                         }}
                       >
-                        {currentQ.explanations[letter]}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            {reveal && currentQ.overall_explanation && (
-              <div
-                style={{
-                  marginTop: "18px",
-                  padding: "14px 16px",
-                  backgroundColor: "rgba(59, 130, 246, 0.1)",
-                  border: "1px solid #1d4ed8",
-                  borderRadius: "10px",
-                  fontSize: "13px",
-                  lineHeight: 1.6,
-                  color: "#dbeafe",
-                }}
-              >
-                <div style={{ fontWeight: 700, marginBottom: "4px", display: "flex", alignItems: "center", gap: "6px" }}>
-                  <Award size={15} /> Key Takeaway
+                        Remove
+                      </button>
+                    </div>
+                  ))}
                 </div>
-                {currentQ.overall_explanation}
-              </div>
-            )}
-
-            {/* Navigation */}
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginTop: "22px",
-                paddingTop: "16px",
-                borderTop: "1px solid #334155",
-              }}
-            >
-              <button
-                style={{ ...styles.btn, opacity: currentIdx === 0 ? 0.5 : 1 }}
-                disabled={currentIdx === 0}
-                onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
-              >
-                <ChevronLeft size={15} /> Previous
-              </button>
-
-              {mode === "test" && !testSubmitted && (
-                <button
-                  style={{ ...styles.btn, ...styles.btnPrimary }}
-                  onClick={() => setTestSubmitted(true)}
-                >
-                  Submit Test & Reveal Answers
-                </button>
               )}
-
-              <button
-                style={{
-                  ...styles.btn,
-                  opacity: currentIdx >= filtered.length - 1 ? 0.5 : 1,
-                }}
-                disabled={currentIdx >= filtered.length - 1}
-                onClick={() =>
-                  setCurrentIdx((i) => Math.min(filtered.length - 1, i + 1))
-                }
-              >
-                Next <ChevronRight size={15} />
-              </button>
             </div>
           </div>
         )}
       </main>
 
-      {/* Supabase Modal */}
-      {showModal && (
+      {/* Bottom Navigation Bar (iOS / Android / PC Friendly) */}
+      <nav
+        style={{
+          position: "fixed",
+          bottom: 0,
+          left: 0,
+          right: 0,
+          zIndex: 40,
+          backgroundColor: t.navBg,
+          backdropFilter: "blur(14px)",
+          borderTop: `1px solid ${t.border}`,
+          paddingBottom: "env(safe-area-inset-bottom, 0px)",
+        }}
+      >
+        <div
+          style={{
+            maxWidth: "600px",
+            margin: "0 auto",
+            display: "grid",
+            gridTemplateColumns: "repeat(4, 1fr)",
+            padding: "8px 6px",
+          }}
+        >
+          {[
+            { id: "home", label: "Home", icon: Home },
+            { id: "pyq", label: "PYQ", icon: BookOpen },
+            { id: "ca", label: "CA 2027", icon: Newspaper },
+            { id: "profile", label: "Profile", icon: User },
+          ].map((item) => {
+            const active = tab === item.id || (tab === "quiz" && item.id === "pyq");
+            return (
+              <button
+                key={item.id}
+                onClick={() => setTab(item.id)}
+                style={{
+                  background: "none",
+                  border: "none",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  gap: "3px",
+                  color: active ? t.accent : t.muted,
+                  fontWeight: active ? 800 : 600,
+                  fontSize: "11px",
+                  cursor: "pointer",
+                  padding: "4px 0",
+                }}
+              >
+                <item.icon size={20} strokeWidth={active ? 2.4 : 1.9} />
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Supabase Settings Modal */}
+      {showDbModal && (
         <div
           style={{
             position: "fixed",
             inset: 0,
-            backgroundColor: "rgba(0,0,0,0.7)",
+            backgroundColor: "rgba(0,0,0,0.65)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            padding: "20px",
-            zIndex: 50,
+            padding: "16px",
+            zIndex: 60,
           }}
         >
-          <div
-            style={{
-              ...styles.card,
-              width: "100%",
-              maxWidth: "560px",
-              maxHeight: "90vh",
-              overflowY: "auto",
-              marginBottom: 0,
-            }}
-          >
-            <div
+          <div style={{ ...cardStyle, width: "100%", maxWidth: "520px", maxHeight: "90vh", overflowY: "auto" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
+              <div style={{ fontWeight: 800, fontSize: "16px" }}>Supabase Database Connection</div>
+              <button
+                onClick={() => setShowDbModal(false)}
+                style={{ background: "none", border: "none", color: t.text, cursor: "pointer" }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div style={{ display: "grid", gap: "10px", marginBottom: "16px" }}>
+              <input
+                placeholder="Supabase Project URL"
+                value={dbUrl}
+                onChange={(e) => setDbUrl(e.target.value)}
+                style={{
+                  padding: "10px 12px",
+                  borderRadius: "9px",
+                  border: `1px solid ${t.border}`,
+                  backgroundColor: t.bg,
+                  color: t.text,
+                  fontSize: "13px",
+                }}
+              />
+              <input
+                placeholder="Publishable / Anon Key"
+                value={dbKey}
+                onChange={(e) => setDbKey(e.target.value)}
+                style={{
+                  padding: "10px 12px",
+                  borderRadius: "9px",
+                  border: `1px solid ${t.border}`,
+                  backgroundColor: t.bg,
+                  color: t.text,
+                  fontSize: "13px",
+                }}
+              />
+              <button
+                onClick={() => {
+                  localStorage.setItem("upsc_sb_url", dbUrl.trim());
+                  localStorage.setItem("upsc_sb_key", dbKey.trim());
+                  fetchSupabase(dbUrl.trim(), dbKey.trim());
+                  setShowDbModal(false);
+                }}
+                style={{
+                  padding: "10px",
+                  borderRadius: "9px",
+                  border: "none",
+                  backgroundColor: t.accent,
+                  color: "#fff",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                Save & Sync Database
+              </button>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+              <span style={{ fontSize: "12px", color: t.muted, fontWeight: 700 }}>SQL Schema (includes exam & year columns)</span>
+              <button
+                onClick={() => {
+                  navigator.clipboard.writeText(SQL_SCHEMA);
+                  setCopiedSql(true);
+                  setTimeout(() => setCopiedSql(false), 1800);
+                }}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "4px",
+                  padding: "4px 9px",
+                  borderRadius: "7px",
+                  border: `1px solid ${t.border}`,
+                  backgroundColor: t.surface,
+                  color: t.text,
+                  fontSize: "11px",
+                  cursor: "pointer",
+                }}
+              >
+                {copiedSql ? <Check size={12} color={t.green} /> : <Copy size={12} />}
+                {copiedSql ? "Copied" : "Copy"}
+              </button>
+            </div>
+            <pre
               style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: "16px",
+                backgroundColor: t.bg,
+                border: `1px solid ${t.border}`,
+                borderRadius: "9px",
+                padding: "10px",
+                fontSize: "11px",
+                overflowX: "auto",
+                color: t.accent,
               }}
             >
-              <div style={{ fontWeight: 700, fontSize: "16px" }}>
-                Connect Supabase Database
-              </div>
-              <button
-                style={{ ...styles.btn, padding: "4px 8px" }}
-                onClick={() => setShowModal(false)}
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveDb} style={{ display: "grid", gap: "12px" }}>
-              <div>
-                <label style={{ fontSize: "12px", color: "#94a3b8", display: "block", marginBottom: "4px" }}>
-                  Supabase Project URL
-                </label>
-                <input
-                  style={styles.input}
-                  placeholder="https://your-project.supabase.co"
-                  value={dbUrl}
-                  onChange={(e) => setDbUrl(e.target.value)}
-                />
-              </div>
-              <div>
-                <label style={{ fontSize: "12px", color: "#94a3b8", display: "block", marginBottom: "4px" }}>
-                  Publishable / Anon Key
-                </label>
-                <input
-                  style={styles.input}
-                  placeholder="sb_publishable_..."
-                  value={dbKey}
-                  onChange={(e) => setDbKey(e.target.value)}
-                />
-              </div>
-              <button type="submit" style={{ ...styles.btn, ...styles.btnPrimary, justifyContent: "center" }}>
-                Save & Load Questions
-              </button>
-            </form>
-
-            <div style={{ marginTop: "20px" }}>
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  marginBottom: "8px",
-                }}
-              >
-                <span style={{ fontSize: "12px", color: "#94a3b8", fontWeight: 600 }}>
-                  SQL Schema (Run in Supabase SQL Editor)
-                </span>
-                <button style={{ ...styles.btn, padding: "4px 10px" }} onClick={copySql}>
-                  {copiedSql ? <Check size={13} color="#4ade80" /> : <Copy size={13} />}
-                  {copiedSql ? "Copied" : "Copy SQL"}
-                </button>
-              </div>
-              <pre
-                style={{
-                  backgroundColor: "#0f172a",
-                  border: "1px solid #334155",
-                  borderRadius: "8px",
-                  padding: "12px",
-                  fontSize: "11px",
-                  overflowX: "auto",
-                  color: "#93c5fd",
-                  margin: 0,
-                }}
-              >
-                {SQL_SCHEMA}
-              </pre>
-            </div>
+              {SQL_SCHEMA}
+            </pre>
           </div>
         </div>
       )}
