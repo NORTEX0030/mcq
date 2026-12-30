@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
+import TestAnalysisView from "./components/TestAnalysisView";
 import DashboardView from "./components/DashboardView";
+import AuthView from "./components/AuthView";
 import {
   Home,
   Target,
@@ -47,6 +49,22 @@ function formatClock(sec) {
 export default function App() {
   const [dark, setDark] = useState(() => localStorage.getItem("upsc_theme") === "dark");
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  // Supabase Auth Session State
+  const [authSession, setAuthSession] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("upsc_auth_session") || "null");
+      return saved?.access_token ? saved : null;
+    } catch {
+      return null;
+    }
+  });
+  const [showAuthModal, setShowAuthModal] = useState(false);
+
+  const handleSignOut = () => {
+    localStorage.removeItem("upsc_auth_session");
+    setAuthSession(null);
+  };
 
   useEffect(() => {
     localStorage.setItem("upsc_theme", dark ? "dark" : "light");
@@ -114,6 +132,13 @@ export default function App() {
   useEffect(() => { localStorage.setItem("upsc_review_v2", JSON.stringify(reviewIds)); }, [reviewIds]);
   useEffect(() => { localStorage.setItem("upsc_notes", JSON.stringify(notes)); }, [notes]);
 
+  // Guest-safe derived values: hide personal progress when logged out
+  const isLoggedIn = !!authSession;
+  const visibleHistory = isLoggedIn ? history : {};
+  const visibleBookmarks = isLoggedIn ? bookmarks : [];
+  const visibleNotes = isLoggedIn ? notes : [];
+  const visibleStreak = isLoggedIn ? streak : 0;
+
   useEffect(() => {
     if (!SB_URL || !SB_KEY) return;
     fetch(`${SB_URL}/rest/v1/mcqs?select=*&order=id.asc&limit=500`, {
@@ -173,7 +198,7 @@ export default function App() {
         method: "POST",
         headers: {
           apikey: SB_KEY,
-          Authorization: `Bearer ${SB_KEY}`,
+          Authorization: `Bearer ${authSession?.access_token || SB_KEY}`,
           "Content-Type": "application/json",
           Prefer: "resolution=merge-duplicates",
         },
@@ -197,7 +222,7 @@ export default function App() {
   };
 
   const analytics = useMemo(() => {
-    const entries = Object.values(history);
+    const entries = Object.values(visibleHistory);
     const total = entries.length;
     const correct = entries.filter((e) => e.isCorrect).length;
     const accuracy = total > 0 ? Math.round((correct / total) * 100) : 0;
@@ -222,7 +247,7 @@ export default function App() {
 
     const weakAreas = subjectStats.filter((s) => s.attempted > 0 && s.accuracy < 60);
     return { total, correct, accuracy, subjectStats, weakAreas };
-  }, [history]);
+  }, [visibleHistory]);
 
   const themeTokens = {
     dark,
@@ -417,21 +442,32 @@ export default function App() {
             </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
-              <div
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "5px",
-                  padding: "6px 11px",
-                  borderRadius: "999px",
-                  background: "rgba(245, 158, 11, 0.14)",
-                  color: "#d97706",
-                  fontSize: "12px",
-                  fontWeight: 800,
-                }}
-              >
-                <Flame size={14} /> {streak} {streak === 1 ? "Day" : "Days"}
-              </div>
+              {isLoggedIn && (
+                <div
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "5px",
+                    padding: "6px 11px",
+                    borderRadius: "999px",
+                    background: "rgba(245, 158, 11, 0.14)",
+                    color: "#d97706",
+                    fontSize: "12px",
+                    fontWeight: 800,
+                  }}
+                >
+                  <Flame size={14} /> {visibleStreak} {visibleStreak === 1 ? "Day" : "Days"}
+                </div>
+              )}
+              {authSession ? (
+                <button onClick={handleSignOut} className="glass-btn" style={{ padding: "6px 12px", fontSize: "12px" }}>
+                  Sign Out
+                </button>
+              ) : (
+                <button onClick={() => setShowAuthModal(true)} className="glass-btn glass-btn-primary" style={{ padding: "6px 12px", fontSize: "12px" }}>
+                  Sign In
+                </button>
+              )}
               <button
                 onClick={() => setDark((d) => !d)}
                 className="glass-btn"
@@ -447,9 +483,9 @@ export default function App() {
         <main className="content-wrap">
           {tab === "home" && (
             <DashboardView
-              history={history}
-              bookmarks={bookmarks}
-              dailyTarget={profile.dailyTarget}
+              history={visibleHistory}
+              bookmarks={visibleBookmarks}
+              dailyTarget={isLoggedIn ? profile.dailyTarget : 50}
               onNavigate={navigate}
               onStartSubject={(subj) => {
                 const list = questions.filter((q) => q.subject === subj);
@@ -469,26 +505,37 @@ export default function App() {
           )}
 
           {tab === "ca2026" && (
-            <CA2026View questions={questions} history={history} bookmarks={bookmarks} onStartQuiz={startQuiz} />
+            <CA2026View questions={questions} history={visibleHistory} bookmarks={visibleBookmarks} onStartQuiz={startQuiz} />
           )}
 
           {tab === "notes" && (
-            <NotesView t={themeTokens} notes={notes} onSaveNotes={setNotes} />
+            <NotesView t={themeTokens} notes={visibleNotes} onSaveNotes={setNotes} />
           )}
 
-          {(tab === "profile" || tab === "analysis" || tab === "settings") && (
+          {(tab === "analysis" || tab === "profile" || tab === "settings") && !isLoggedIn ? (
+            <div className="glass-panel page-enter" style={{ padding: "36px 24px", textAlign: "center", display: "grid", gap: "14px", justifyItems: "center" }}>
+              <h2 style={{ fontSize: "20px", fontWeight: 800 }}>Sign in to view your progress</h2>
+              <p style={{ fontSize: "13.5px", color: "var(--text-muted)", maxWidth: "420px" }}>
+                Your test analysis, accuracy trends, streaks, bookmarks, and profile details are private and saved to your account.
+              </p>
+              <button onClick={() => setShowAuthModal(true)} className="glass-btn glass-btn-primary">
+                Sign In / Create Account
+              </button>
+            </div>
+          ) : tab === "analysis" ? (
+            <TestAnalysisView history={visibleHistory} questions={questions} onNavigate={navigate} onStartQuiz={startQuiz} />
+          ) : (tab === "profile" || tab === "settings") ? (
             <ProfileView
               t={themeTokens}
               profile={profile}
               onSaveProfile={handleSaveProfile}
-              analytics={analytics}
-              streak={streak}
-              bookmarks={bookmarks}
-              notes={notes}
-              onNavigate={navigate}
+              streak={visibleStreak}
+              history={visibleHistory}
+              bookmarks={visibleBookmarks}
+              notes={visibleNotes}
               savingMsg={savingMsg}
             />
-          )}
+          ) : null}
 
           {(tab === "subjects" || tab === "pyq") && (
             <div className="page-enter" style={{ display: "grid", gap: "16px" }}>
@@ -530,13 +577,18 @@ export default function App() {
 
           {tab === "bookmarks" && (
             <div className="page-enter" style={{ display: "grid", gap: "14px" }}>
-              <h1 style={{ fontSize: "22px", fontWeight: 800 }}>Bookmarks ({bookmarks.length})</h1>
-              {bookmarks.length === 0 ? (
+              <h1 style={{ fontSize: "22px", fontWeight: 800 }}>Bookmarks ({visibleBookmarks.length})</h1>
+              {!isLoggedIn ? (
+                <div className="glass-panel" style={{ padding: "20px", color: "var(--text-muted)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+                  <span>Sign in to view your saved bookmarks.</span>
+                  <button onClick={() => setShowAuthModal(true)} className="glass-btn glass-btn-primary">Sign In</button>
+                </div>
+              ) : visibleBookmarks.length === 0 ? (
                 <div className="glass-panel" style={{ padding: "20px", color: "var(--text-muted)" }}>
                   No bookmarked questions yet.
                 </div>
               ) : (
-                bookmarks.map((b) => (
+                visibleBookmarks.map((b) => (
                   <div key={b.id} className="glass-panel" style={{ padding: "16px", display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "12px" }}>
                     <div style={{ flex: "1 1 240px" }}>
                       <div style={{ fontSize: "11px", color: "var(--accent)", fontWeight: 700 }}>{b.subject}</div>
@@ -762,6 +814,20 @@ export default function App() {
           ) : null}
         </main>
       </div>
+
+      {/* Supabase Auth Modal */}
+      {showAuthModal && (
+        <AuthView
+          onAuthSuccess={(session) => {
+            setAuthSession(session);
+            setShowAuthModal(false);
+            if (session.user?.email) {
+              setProfile((prev) => ({ ...prev, email: session.user.email }));
+            }
+          }}
+          onClose={() => setShowAuthModal(false)}
+        />
+      )}
     </div>
   );
 }
