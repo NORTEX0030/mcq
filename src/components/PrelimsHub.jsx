@@ -7,9 +7,6 @@ import {
   Clock,
   Award,
   Layers,
-  CheckCircle2,
-  XCircle,
-  AlertTriangle,
   Flag,
   ChevronLeft,
   RotateCcw,
@@ -20,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { SUBJECTS, YEARS } from "../data";
+import { DASHBOARD_SUBJECTS } from "./DashboardView";
 
 const GS_CATEGORIES = [
   "Topic-wise",
@@ -53,7 +51,7 @@ const MOCK_CONFIGS = {
       { id: "gs-sec-eco", title: "Economy Sectional", paper: "GS", subject: "Economy", questions: 25, marks: 50, durationMin: 35, pos: 2, neg: 2 / 3 },
     ],
     "Subject-wise": [
-      { id: "gs-sub-his", title: "History & Culture Subject Test", paper: "GS", subject: "Ancient History", questions: 30, marks: 60, durationMin: 40, pos: 2, neg: 2 / 3 },
+      { id: "gs-sub-his", title: "History & Culture Subject Test", paper: "GS", subject: "History & Culture", questions: 30, marks: 60, durationMin: 40, pos: 2, neg: 2 / 3 },
       { id: "gs-sub-geo", title: "Geography Subject Test", paper: "GS", subject: "Geography", questions: 25, marks: 50, durationMin: 35, pos: 2, neg: 2 / 3 },
       { id: "gs-sub-sci", title: "Science & Tech Subject Test", paper: "GS", subject: "Science & Technology", questions: 25, marks: 50, durationMin: 35, pos: 2, neg: 2 / 3 },
     ],
@@ -75,6 +73,24 @@ const MOCK_CONFIGS = {
 };
 
 const ACTIVE_EXAM_KEY = "upsc_active_mock_exam_v1";
+
+// Shared subject matcher so "Polity & Governance" matches "Indian Polity",
+// "History & Culture" matches Ancient/Medieval/Modern/Art & Culture, etc.
+function matchesSubject(qSubject, targetName) {
+  if (!qSubject || !targetName) return false;
+  const qNorm = String(qSubject).trim().toLowerCase();
+  const tNorm = String(targetName).trim().toLowerCase();
+  if (qNorm === tNorm) return true;
+  const cfg = DASHBOARD_SUBJECTS.find(
+    (s) =>
+      s.name.trim().toLowerCase() === tNorm ||
+      s.match.some((m) => m.trim().toLowerCase() === tNorm)
+  );
+  if (cfg) {
+    return cfg.match.some((m) => m.trim().toLowerCase() === qNorm);
+  }
+  return false;
+}
 
 function formatClock(sec) {
   const s = Math.max(0, Math.floor(sec));
@@ -134,7 +150,7 @@ export default function PrelimsHub({ questions = [], onStartQuiz, onNavigate }) 
 
   const chaptersForSubject = useMemo(() => {
     const list = gsQuestions
-      .filter((q) => q.subject === selectedSubject && q.chapter)
+      .filter((q) => matchesSubject(q.subject, selectedSubject) && q.chapter)
       .map((q) => q.chapter);
     return ["All", ...Array.from(new Set(list))];
   }, [gsQuestions, selectedSubject]);
@@ -143,7 +159,7 @@ export default function PrelimsHub({ questions = [], onStartQuiz, onNavigate }) 
     const list = gsQuestions
       .filter(
         (q) =>
-          q.subject === selectedSubject &&
+          matchesSubject(q.subject, selectedSubject) &&
           (selectedChapter === "All" || q.chapter === selectedChapter) &&
           q.topic
       )
@@ -257,25 +273,20 @@ export default function PrelimsHub({ questions = [], onStartQuiz, onNavigate }) 
 
     if (practicePaper === "GS") {
       if (gsCategory !== "Mixed Practice" && gsCategory !== "Daily Challenge") {
-        const bySubj = pool.filter((q) => q.subject === selectedSubject);
-        if (bySubj.length) pool = bySubj;
+        pool = pool.filter((q) => matchesSubject(q.subject, selectedSubject));
       }
       if (selectedChapter !== "All") {
-        const byChap = pool.filter((q) => q.chapter === selectedChapter);
-        if (byChap.length) pool = byChap;
+        pool = pool.filter((q) => q.chapter === selectedChapter);
       }
       if (selectedTopic !== "All") {
-        const byTop = pool.filter((q) => q.topic === selectedTopic);
-        if (byTop.length) pool = byTop;
+        pool = pool.filter((q) => q.topic === selectedTopic);
       }
     } else {
-      const byCat = pool.filter((q) => q.subject === csatCategory || q.topic === csatCategory);
-      if (byCat.length) pool = byCat;
+      pool = pool.filter((q) => q.subject === csatCategory || q.topic === csatCategory);
     }
 
     if (difficulty !== "All") {
-      const byDiff = pool.filter((q) => (q.difficulty || "Moderate") === difficulty);
-      if (byDiff.length) pool = byDiff;
+      pool = pool.filter((q) => (q.difficulty || "Moderate") === difficulty);
     }
 
     if (pool.length === 0) {
@@ -304,17 +315,15 @@ export default function PrelimsHub({ questions = [], onStartQuiz, onNavigate }) 
   const launchMockExam = (config) => {
     let pool = questions.filter((q) => (q.paper || "GS") === config.paper);
     if (config.subject) {
-      const filtered = pool.filter((q) => q.subject === config.subject);
-      if (filtered.length) pool = filtered;
+      pool = pool.filter((q) => matchesSubject(q.subject, config.subject));
     }
     if (config.category) {
-      const filtered = pool.filter(
+      pool = pool.filter(
         (q) => q.subject === config.category || q.topic === config.category
       );
-      if (filtered.length) pool = filtered;
     }
     if (pool.length === 0) {
-      showToast(`No ${config.paper} questions available in the bank yet.`);
+      showToast(`No ${config.paper} questions available for "${config.subject || config.category || config.title}" yet.`);
       setPendingExam(null);
       return;
     }
