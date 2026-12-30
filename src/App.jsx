@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import TestAnalysisView from "./components/TestAnalysisView";
 import DashboardView from "./components/DashboardView";
 import AuthView from "./components/AuthView";
+import QuizView from "./components/QuizView";
 import {
   Home,
   Target,
@@ -18,14 +19,6 @@ import {
   Search,
   Menu,
   X,
-  ChevronLeft,
-  ChevronRight,
-  CheckCircle2,
-  XCircle,
-  Flag,
-  Award,
-  ArrowLeft,
-  Clock,
 } from "lucide-react";
 import { ALL_LOCAL_MCQS, SUBJECTS, YEARS } from "./data";
 import PrelimsHub from "./components/PrelimsHub";
@@ -35,14 +28,6 @@ import NotesView from "./components/NotesView";
 
 const SB_URL = (import.meta.env?.VITE_SUPABASE_URL || "").replace(/\/+$/, "");
 const SB_KEY = import.meta.env?.VITE_SUPABASE_ANON_KEY || "";
-
-function formatClock(sec) {
-  const s = Math.max(0, Math.floor(sec));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const r = s % 60;
-  return `${h > 0 ? `${String(h).padStart(2, "0")}:` : ""}${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
-}
 
 export default function App() {
   const [dark, setDark] = useState(() => localStorage.getItem("upsc_theme") === "dark");
@@ -314,6 +299,14 @@ export default function App() {
     setHistory((prev) => ({ ...prev, [q.id]: entry }));
   };
 
+  const handleClearOption = (qId) => {
+    setSessionAnswers((prev) => {
+      const next = { ...prev };
+      delete next[qId];
+      return next;
+    });
+  };
+
   const toggleBookmark = (q) =>
     setBookmarks((prev) => (prev.some((b) => b.id === q.id) ? prev.filter((b) => b.id !== q.id) : [q, ...prev]));
 
@@ -334,7 +327,6 @@ export default function App() {
 
   const renderSidebarLinks = () => (
     <>
-      
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "22px", padding: "0 6px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
           <div style={{ width: "36px", height: "36px", borderRadius: "11px", background: "linear-gradient(135deg, #1d4ed8, #3b82f6)", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontWeight: 900 }}>
@@ -382,7 +374,6 @@ export default function App() {
   );
 
   const currentQ = quizList[currentIdx];
-  const reveal = currentQ && ((quizMode === "practice" && !!sessionAnswers[currentQ.id]?.selected) || (quizMode === "test" && testSubmitted));
 
   return (
     <div className="app-layout">
@@ -651,7 +642,7 @@ export default function App() {
                     }}
                     className="glass-btn glass-btn-primary"
                   >
-                    Review Answers
+                    Preview All Answers & Explanations
                   </button>
                   <button onClick={() => navigate("home")} className="glass-btn">
                     Done
@@ -660,110 +651,27 @@ export default function App() {
               </div>
             </div>
           ) : tab === "quiz" && currentQ ? (
-            <div className="page-enter" style={{ display: "grid", gap: "14px" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
-                <button onClick={() => navigate("home")} className="glass-btn">
-                  <ArrowLeft size={14} /> Back
-                </button>
-                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                  <div
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "5px",
-                      padding: "6px 12px",
-                      borderRadius: "10px",
-                      background: quizEndTime ? (quizRemainingSec < 60 ? "rgba(220,38,38,0.16)" : "rgba(37,99,235,0.12)") : "var(--surface-sub)",
-                      color: quizEndTime ? (quizRemainingSec < 60 ? "#dc2626" : "var(--accent)") : "var(--text-muted)",
-                      fontSize: "12.5px",
-                      fontWeight: 800,
-                      fontVariantNumeric: "tabular-nums",
-                    }}
-                  >
-                    <Clock size={14} />
-                    {quizEndTime ? formatClock(quizRemainingSec) : quizDurationMin ? `${quizDurationMin} min` : "Untimed"}
-                  </div>
-                  <button
-                    onClick={() => setShowEndConfirm(true)}
-                    className="glass-btn"
-                    style={{ background: "rgba(220,38,38,0.12)", color: "#dc2626", borderColor: "rgba(220,38,38,0.28)" }}
-                  >
-                    End Test
-                  </button>
-                </div>
-              </div>
-
-              <div className="glass-panel" style={{ padding: "20px" }}>
-                <div
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    padding: "5px 11px",
-                    borderRadius: "8px",
-                    background: "rgba(245, 158, 11, 0.14)",
-                    color: "#d97706",
-                    fontSize: "12px",
-                    fontWeight: 800,
-                    marginBottom: "12px",
-                  }}
-                >
-                  <Award size={14} /> Asked in: {currentQ.exam_tags || `${currentQ.exam || "CSE"} ${currentQ.year || ""}`}
-                </div>
-                <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "8px", marginBottom: "14px" }}>
-                  <span style={{ fontSize: "12px", fontWeight: 800, color: "var(--accent)" }}>
-                    Q {currentIdx + 1} / {quizList.length} • {currentQ.subject}
-                  </span>
-                  <div style={{ display: "flex", gap: "8px" }}>
-                    <button onClick={() => toggleReview(currentQ.id)} className="glass-btn" style={{ padding: "6px 10px", fontSize: "12px" }}>
-                      <Flag size={13} /> {reviewIds.includes(currentQ.id) ? "In Review" : "Review"}
-                    </button>
-                    <button onClick={() => toggleBookmark(currentQ)} className="glass-btn" style={{ padding: "6px 10px", fontSize: "12px" }}>
-                      <Bookmark size={13} /> {bookmarks.some((b) => b.id === currentQ.id) ? "Saved" : "Save"}
-                    </button>
-                  </div>
-                </div>
-                <div style={{ fontSize: "15.5px", lineHeight: 1.65, whiteSpace: "pre-line", marginBottom: "18px" }}>
-                  {currentQ.question}
-                </div>
-                <div style={{ display: "grid", gap: "10px" }}>
-                  {["A", "B", "C", "D"].map((letter) => {
-                    const picked = sessionAnswers[currentQ.id]?.selected === letter;
-                    const isCorrect = currentQ.correct_option === letter;
-                    const borderColor = reveal ? (isCorrect ? "#16a34a" : picked ? "#dc2626" : "var(--glass-border)") : picked ? "var(--accent)" : "var(--glass-border)";
-                    const bg = reveal ? (isCorrect ? "rgba(22,163,74,0.12)" : picked ? "rgba(220,38,38,0.12)" : "var(--glass-bg-strong)") : picked ? "rgba(37,99,235,0.12)" : "var(--glass-bg-strong)";
-                    return (
-                      <div
-                        key={letter}
-                        onClick={() => handleSelectOption(currentQ, letter)}
-                        style={{ border: `1.5px solid ${borderColor}`, background: bg, borderRadius: "12px", padding: "12px 15px", cursor: "pointer" }}
-                      >
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px" }}>
-                          <span><b style={{ color: "var(--accent)" }}>{letter}.</b> {currentQ.options?.[letter]}</span>
-                          {reveal && isCorrect && <CheckCircle2 size={18} color="#16a34a" />}
-                          {reveal && picked && !isCorrect && <XCircle size={18} color="#dc2626" />}
-                        </div>
-                        {reveal && currentQ.explanations?.[letter] && (
-                          <div style={{ marginTop: "6px", fontSize: "12.5px", color: isCorrect ? "#16a34a" : "var(--text-muted)" }}>
-                            {currentQ.explanations[letter]}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", marginTop: "20px", gap: "8px", flexWrap: "wrap" }}>
-                  <button disabled={currentIdx === 0} onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))} className="glass-btn">
-                    <ChevronLeft size={14} /> Prev
-                  </button>
-                  <button onClick={() => setShowEndConfirm(true)} className="glass-btn glass-btn-primary">
-                    End Test & View Score
-                  </button>
-                  <button disabled={currentIdx >= quizList.length - 1} onClick={() => setCurrentIdx((i) => Math.min(quizList.length - 1, i + 1))} className="glass-btn">
-                    Next <ChevronRight size={14} />
-                  </button>
-                </div>
-              </div>
+            <>
+              <QuizView
+                quizList={quizList}
+                quizLabel={quizLabel}
+                quizMode={quizMode}
+                quizDurationMin={quizDurationMin}
+                quizEndTime={quizEndTime}
+                quizRemainingSec={quizRemainingSec}
+                testSubmitted={testSubmitted}
+                currentIdx={currentIdx}
+                setCurrentIdx={setCurrentIdx}
+                sessionAnswers={sessionAnswers}
+                reviewIds={reviewIds}
+                bookmarks={bookmarks}
+                onSelectOption={handleSelectOption}
+                onClearOption={handleClearOption}
+                onToggleReview={toggleReview}
+                onToggleBookmark={toggleBookmark}
+                onRequestEndTest={() => setShowEndConfirm(true)}
+                onBackHome={() => navigate("home")}
+              />
 
               {showEndConfirm && (() => {
                 const attempted = quizList.filter((q) => !!sessionAnswers[q.id]?.selected).length;
@@ -798,6 +706,25 @@ export default function App() {
                               maxScore: quizList.length * pos,
                               accuracy: attempted > 0 ? Math.round((correct / attempted) * 100) : 0,
                             });
+                            if (quizMode === "test") {
+                              try {
+                                const prev = JSON.parse(localStorage.getItem("upsc_mock_history") || "[]");
+                                const record = {
+                                  config: { title: quizLabel, paper: isCsat ? "CSAT" : "GS", durationMin: quizDurationMin || 0 },
+                                  total: quizList.length,
+                                  correct,
+                                  incorrect,
+                                  unattempted: unanswered,
+                                  accuracy: attempted > 0 ? Math.round((correct / attempted) * 100) : 0,
+                                  score,
+                                  maxScore: quizList.length * pos,
+                                  negativeMarks: Number((incorrect * neg).toFixed(2)),
+                                  timeTakenSec: quizDurationMin ? Math.max(0, quizDurationMin * 60 - quizRemainingSec) : 0,
+                                  submittedAt: new Date().toISOString(),
+                                };
+                                localStorage.setItem("upsc_mock_history", JSON.stringify([record, ...prev].slice(0, 50)));
+                              } catch {}
+                            }
                             setQuizEndTime(null);
                             setShowEndConfirm(false);
                           }}
@@ -810,10 +737,11 @@ export default function App() {
                   </div>
                 );
               })()}
-            </div>
+            </>
           ) : null}
         </main>
-      <footer
+
+        <footer
           style={{
             marginTop: "auto",
             padding: "14px 20px",

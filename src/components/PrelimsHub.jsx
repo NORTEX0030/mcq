@@ -307,26 +307,22 @@ export default function PrelimsHub({ questions = [], onStartQuiz, onNavigate }) 
       const filtered = pool.filter((q) => q.subject === config.subject);
       if (filtered.length) pool = filtered;
     }
+    if (config.category) {
+      const filtered = pool.filter(
+        (q) => q.subject === config.category || q.topic === config.category
+      );
+      if (filtered.length) pool = filtered;
+    }
     if (pool.length === 0) {
       showToast(`No ${config.paper} questions available in the bank yet.`);
       setPendingExam(null);
       return;
     }
-    const now = Date.now();
-    const initialVisited = { [pool[0].id]: true };
-    setActiveExam({
-      config,
-      questions: pool,
-      responses: {},
-      marked: {},
-      visited: initialVisited,
-      currentIdx: 0,
-      startTime: now,
-      endTime: now + config.durationMin * 60 * 1000,
-      submitted: false,
-    });
+
+    const selected = pool.slice(0, config.questions || pool.length);
     setPendingExam(null);
     setExamResult(null);
+    onStartQuiz(selected, config.title, "test", config.durationMin);
   };
 
   const getPaletteState = (q) => {

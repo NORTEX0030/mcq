@@ -24,8 +24,8 @@ import {
 
 const DASHBOARD_SUBJECTS = [
   { name: "Environment & Ecology", match: ["Environment & Ecology", "Environment"], icon: Leaf, color: "#16a34a", bg: "rgba(22, 163, 74, 0.12)" },
-  { name: "Polity & Governance", match: ["Polity & Governance", "Polity"], icon: Scale, color: "#4f46e5", bg: "rgba(79, 70, 229, 0.12)" },
-  { name: "Economy", match: ["Economy"], icon: TrendingUp, color: "#d97706", bg: "rgba(217, 119, 6, 0.12)" },
+  { name: "Polity & Governance", match: ["Polity & Governance", "Indian Polity", "Polity"], icon: Scale, color: "#4f46e5", bg: "rgba(79, 70, 229, 0.12)" },
+  { name: "Economy", match: ["Economy", "Indian Economy"], icon: TrendingUp, color: "#d97706", bg: "rgba(217, 119, 6, 0.12)" },
   { name: "Science & Technology", match: ["Science & Technology", "Science & Tech"], icon: Atom, color: "#0284c7", bg: "rgba(2, 132, 199, 0.12)" },
   { name: "International Relations", match: ["International Relations", "IR"], icon: Globe, color: "#e11d48", bg: "rgba(225, 29, 72, 0.12)" },
   { name: "History & Culture", match: ["Ancient History", "Medieval History", "Modern History", "Art & Culture", "History & Culture"], icon: Landmark, color: "#0d9488", bg: "rgba(13, 148, 136, 0.12)" },
