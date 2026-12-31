@@ -44,6 +44,41 @@ const filterQuestionsBySubject = (allQuestions, subjectName, matchList) => {
   );
 };
 
+// Helper: Strict filter for UPSC CSE Prelims full year-wise paper (excludes CDS, NDA, CAPF & unnumbered rows)
+const getStrictCseYearPaper = (allQuestions, year) => {
+  if (!year || year === "All") return [];
+  const targetYear = String(year);
+  const seenQno = new Set();
+
+  return allQuestions
+    .filter((q) => {
+      if (String(q.year) !== targetYear) return false;
+      const cat = String(q.category || "PYQ").trim().toUpperCase();
+      if (cat !== "PYQ") return false;
+
+      // STRICT: only official numbered paper questions (Q1..Q100) enter full-paper mode
+      const qno = Number(q.paper_qno);
+      if (!Number.isInteger(qno) || qno < 1 || qno > 100) return false;
+
+      const examName = String(q.exam_name || "").trim().toUpperCase();
+      const examTag = String(q.exam_tags || "").trim().toLowerCase();
+      const isCse =
+        examName === "CSE" ||
+        examTag.startsWith("upsc cse prelims") ||
+        (examTag.includes("cse") &&
+          !examTag.includes("cds") &&
+          !examTag.includes("nda") &&
+          !examTag.includes("capf"));
+      if (!isCse) return false;
+
+      // Guard against duplicate paper_qno rows
+      if (seenQno.has(qno)) return false;
+      seenQno.add(qno);
+      return true;
+    })
+    .sort((a, b) => Number(a.paper_qno) - Number(b.paper_qno));
+};
+
 export default function App() {
   const [dark, setDark] = useState(() => localStorage.getItem("upsc_theme") === "dark");
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -138,17 +173,52 @@ export default function App() {
   const visibleNotes = isLoggedIn ? notes : [];
   const visibleStreak = isLoggedIn ? streak : 0;
 
+  // Paginated Supabase loader: bypasses PostgREST's 1,000-row cap and scales past 30,000+ MCQs
   useEffect(() => {
     if (!SB_URL || !SB_KEY) return;
-    // Raised limit from 500 to 5000 so all subjects (History, Art & Culture, Polity, etc.) load
-    fetch(`${SB_URL}/rest/v1/mcqs?select=*&order=id.asc&limit=5000`, {
-      headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` },
-    })
-      .then((r) => (r.ok ? r.json() : []))
-      .then((rows) => {
-        if (Array.isArray(rows) && rows.length > 0) setQuestions(rows);
-      })
-      .catch(() => {});
+    let cancelled = false;
+
+    const loadAllMcqs = async () => {
+      const pageSize = 1000;
+      const maxRows = 100000;
+      let offset = 0;
+      let allRows = [];
+
+      try {
+        while (offset < maxRows) {
+          const res = await fetch(
+            `${SB_URL}/rest/v1/mcqs?select=*&order=id.asc&limit=${pageSize}&offset=${offset}`,
+            {
+              headers: {
+                apikey: SB_KEY,
+                Authorization: `Bearer ${SB_KEY}`,
+              },
+            }
+          );
+          if (!res.ok) break;
+
+          const chunk = await res.json();
+          if (!Array.isArray(chunk) || chunk.length === 0) break;
+
+          allRows = allRows.concat(chunk);
+
+          // Update progressively so the UI has data quickly while remaining batches load
+          if (!cancelled && allRows.length > 0) {
+            setQuestions([...allRows]);
+          }
+
+          if (chunk.length < pageSize) break;
+          offset += pageSize;
+        }
+      } catch {
+        // Keep existing local/partial questions on network failure
+      }
+    };
+
+    loadAllMcqs();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Optional Timed Mode countdown for quiz sessions
@@ -252,6 +322,11 @@ export default function App() {
     const weakAreas = subjectStats.filter((s) => s.attempted > 0 && s.accuracy < 60);
     return { total, correct, accuracy, subjectStats, weakAreas };
   }, [visibleHistory]);
+
+  const cseYearPaper = useMemo(
+    () => getStrictCseYearPaper(questions, selectedYear),
+    [questions, selectedYear]
+  );
 
   const themeTokens = {
     dark,
@@ -558,18 +633,63 @@ export default function App() {
                 {tab === "pyq" ? "PYQs (Prelims)" : "Subject-wise Library"}
               </h1>
               {tab === "pyq" && (
-                <div className="pill-row">
-                  {YEARS.map((y) => (
-                    <button
-                      key={y}
-                      onClick={() => setSelectedYear(y)}
-                      className={`glass-btn ${selectedYear === y ? "glass-btn-primary" : ""}`}
-                      style={{ padding: "6px 12px", fontSize: "12px" }}
+                <>
+                  <div className="pill-row">
+                    {YEARS.map((y) => (
+                      <button
+                        key={y}
+                        onClick={() => setSelectedYear(y)}
+                        className={`glass-btn ${selectedYear === y ? "glass-btn-primary" : ""}`}
+                        style={{ padding: "6px 12px", fontSize: "12px" }}
+                      >
+                        {y}
+                      </button>
+                    ))}
+                  </div>
+
+                  {selectedYear !== "All" && (
+                    <div
+                      className="glass-panel"
+                      style={{
+                        padding: "16px 20px",
+                        display: "flex",
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: "12px",
+                        border: "1px solid rgba(37,99,235,0.45)",
+                        background: "rgba(37,99,235,0.08)",
+                      }}
                     >
-                      {y}
-                    </button>
-                  ))}
-                </div>
+                      <div>
+                        <div style={{ fontWeight: 800, fontSize: "15px" }}>
+                          UPSC CSE Prelims {selectedYear} — Full Official Paper
+                        </div>
+                        <div style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "3px" }}>
+                          {cseYearPaper.length} CSE Questions • Exact paper order (Q1→Q100) • 2 Hours (120 min) • UPSC
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => {
+                          if (cseYearPaper.length === 0) {
+                            alert(`No UPSC CSE Prelims questions loaded for ${selectedYear} yet.`);
+                            return;
+                          }
+                          startQuiz(
+                            cseYearPaper,
+                            `UPSC CSE Prelims ${selectedYear} — Full Paper`,
+                            "test",
+                            120
+                          );
+                        }}
+                        className="glass-btn glass-btn-primary"
+                        style={{ padding: "9px 20px", fontSize: "13px", fontWeight: 800 }}
+                      >
+                        Start →
+                      </button>
+                    </div>
+                  )}
+                </>
               )}
               <div className="grid-subjects">
                 {SUBJECTS.map((s) => (
