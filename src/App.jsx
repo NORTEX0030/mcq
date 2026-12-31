@@ -29,6 +29,15 @@ import NotesView from "./components/NotesView";
 const SB_URL = (import.meta.env?.VITE_SUPABASE_URL || "").replace(/\/+$/, "");
 const SB_KEY = import.meta.env?.VITE_SUPABASE_ANON_KEY || "";
 
+// Use the browser's local calendar date (e.g. Asia/Kolkata) for daily practice totals.
+const getLocalDateKey = () => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
 // Helper: Match any subject card name against all valid SQL/local subject variants
 const filterQuestionsBySubject = (allQuestions, subjectName, matchList) => {
   const allowed =
@@ -83,54 +92,82 @@ export default function App() {
   const [dark, setDark] = useState(() => localStorage.getItem("upsc_theme") === "dark");
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  // Supabase Auth Session State
+  // Supabase Auth Session State. Only the session is kept in localStorage;
+  // personal learning progress is loaded from and saved to Supabase per user UUID.
   const [authSession, setAuthSession] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("upsc_auth_session") || "null");
-      return saved?.access_token ? saved : null;
+      return saved?.access_token && saved?.user?.id ? saved : null;
     } catch {
       return null;
     }
   });
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [progressLoading, setProgressLoading] = useState(false);
+  const [progressError, setProgressError] = useState("");
+  const [loadedUserId, setLoadedUserId] = useState(null);
 
-  const handleSignOut = () => {
+  const [streak, setStreak] = useState(0);
+  const [longestStreak, setLongestStreak] = useState(0);
+  const [totalPracticeSec, setTotalPracticeSec] = useState(0);
+  const [todayPracticeSec, setTodayPracticeSec] = useState(0);
+  const [practiceDate, setPracticeDate] = useState(getLocalDateKey);
+  // Seconds accumulated in the currently active quiz session; flushed to Supabase in batches.
+  const [practiceSessionSec, setPracticeSessionSec] = useState(0);
+  const [mockHistory, setMockHistory] = useState([]);
+  const [profile, setProfile] = useState({
+    name: "",
+    targetExam: "UPSC CSE 2027",
+    dailyTarget: 50,
+    targetYear: 2027,
+    preparationStage: "Foundation",
+    studyMode: "Full-time",
+    preparationSince: "",
+    currentFocus: ["GS Paper-I"],
+  });
+  const [savingMsg, setSavingMsg] = useState("");
+
+  const clearAccountData = () => {
+    setLoadedUserId(null);
+    setProgressError("");
+    setHistory({});
+    setBookmarks([]);
+    setReviewIds([]);
+    setNotes([]);
+    setMockHistory([]);
+    setTotalPracticeSec(0);
+    setTodayPracticeSec(0);
+    setPracticeDate(getLocalDateKey());
+    setPracticeSessionSec(0);
+    setStreak(0);
+    setLongestStreak(0);
+    setProfile({ name: "", targetExam: "UPSC CSE 2027", dailyTarget: 50, targetYear: 2027, preparationStage: "Foundation", studyMode: "Full-time", preparationSince: "", currentFocus: ["GS Paper-I"] });
+    setSessionAnswers({});
+    setQuizSummary(null);
+  };
+
+  const handleSignOut = async () => {
+    const token = authSession?.access_token;
+    // Clear this browser's account state immediately; the server session is revoked too.
     localStorage.removeItem("upsc_auth_session");
+    clearAccountData();
     setAuthSession(null);
+    if (SB_URL && SB_KEY && token) {
+      try {
+        await fetch(`${SB_URL}/auth/v1/logout`, {
+          method: "POST",
+          headers: { apikey: SB_KEY, Authorization: `Bearer ${token}` },
+        });
+      } catch {
+        // Local sign-out still completes if the network is unavailable.
+      }
+    }
   };
 
   useEffect(() => {
     localStorage.setItem("upsc_theme", dark ? "dark" : "light");
     document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
   }, [dark]);
-
-  const [streak] = useState(() => {
-    const today = new Date().toISOString().slice(0, 10);
-    const last = localStorage.getItem("upsc_last_login");
-    let count = Number(localStorage.getItem("upsc_streak") || "1");
-    if (last !== today) {
-      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-      count = last === yesterday ? count + 1 : 1;
-      localStorage.setItem("upsc_last_login", today);
-      localStorage.setItem("upsc_streak", String(count));
-    }
-    return count;
-  });
-
-  const [profile, setProfile] = useState(() => {
-    try {
-      return (
-        JSON.parse(localStorage.getItem("upsc_profile") || "null") || {
-          name: "Nitesh Yadav",
-          targetExam: "UPSC CSE 2027",
-          dailyTarget: 50,
-        }
-      );
-    } catch {
-      return { name: "Nitesh Yadav", targetExam: "UPSC CSE 2027", dailyTarget: 50 };
-    }
-  });
-  const [savingMsg, setSavingMsg] = useState("");
 
   const [questions, setQuestions] = useState(ALL_LOCAL_MCQS);
   const [tab, setTab] = useState("home");
@@ -148,31 +185,241 @@ export default function App() {
   const [quizSummary, setQuizSummary] = useState(null);
   const [sessionAnswers, setSessionAnswers] = useState({});
 
-  const [history, setHistory] = useState(() => {
-    try { return JSON.parse(localStorage.getItem("upsc_history") || "{}"); } catch { return {}; }
-  });
-  const [bookmarks, setBookmarks] = useState(() => {
-    try { return JSON.parse(localStorage.getItem("upsc_bookmarks_v2") || "[]"); } catch { return []; }
-  });
-  const [reviewIds, setReviewIds] = useState(() => {
-    try { return JSON.parse(localStorage.getItem("upsc_review_v2") || "[]"); } catch { return []; }
-  });
-  const [notes, setNotes] = useState(() => {
-    try { return JSON.parse(localStorage.getItem("upsc_notes") || "[]"); } catch { return []; }
-  });
+  // Never hydrate progress from browser storage: it is account-owned in Supabase.
+  const [history, setHistory] = useState({});
+  const [bookmarks, setBookmarks] = useState([]);
+  const [reviewIds, setReviewIds] = useState([]);
+  const [notes, setNotes] = useState([]);
 
-  useEffect(() => { localStorage.setItem("upsc_history", JSON.stringify(history)); }, [history]);
-  useEffect(() => { localStorage.setItem("upsc_bookmarks_v2", JSON.stringify(bookmarks)); }, [bookmarks]);
-  useEffect(() => { localStorage.setItem("upsc_review_v2", JSON.stringify(reviewIds)); }, [reviewIds]);
-  useEffect(() => { localStorage.setItem("upsc_notes", JSON.stringify(notes)); }, [notes]);
+  const isLoggedIn = !!authSession?.user?.id;
+  const visibleHistory = isLoggedIn && loadedUserId === authSession.user.id ? history : {};
+  const visibleBookmarks = isLoggedIn && loadedUserId === authSession.user.id ? bookmarks : [];
+  const visibleNotes = isLoggedIn && loadedUserId === authSession.user.id ? notes : [];
+  const visibleStreak = isLoggedIn && loadedUserId === authSession.user.id ? streak : 0;
 
-  // Guest-safe derived values: hide personal progress when logged out
-  const isLoggedIn = !!authSession;
-  const visibleHistory = isLoggedIn ? history : {};
-  const visibleBookmarks = isLoggedIn ? bookmarks : [];
-  const visibleNotes = isLoggedIn ? notes : [];
-  const visibleStreak = isLoggedIn ? streak : 0;
+  // Load exactly one row belonging to the signed-in Supabase Auth UUID.
+  useEffect(() => {
+    const user = authSession?.user;
+    const token = authSession?.access_token;
+    if (!user?.id || !token || !SB_URL || !SB_KEY) {
+      setProgressLoading(false);
+      setLoadedUserId(null);
+      return;
+    }
 
+    let cancelled = false;
+    setProgressLoading(true);
+    setProgressError("");
+    setLoadedUserId(null);
+    setHistory({});
+    setBookmarks([]);
+    setReviewIds([]);
+    setNotes([]);
+    setMockHistory([]);
+    setTotalPracticeSec(0);
+    setTodayPracticeSec(0);
+    setPracticeDate(getLocalDateKey());
+    setPracticeSessionSec(0);
+    setStreak(0);
+    setLongestStreak(0);
+    setProfile({ name: user.email || "UPSC Aspirant", email: user.email || "", targetExam: "UPSC CSE 2027", dailyTarget: 50, targetYear: 2027, preparationStage: "Foundation", studyMode: "Full-time", preparationSince: "", currentFocus: ["GS Paper-I"] });
+
+    const headers = {
+      apikey: SB_KEY,
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    };
+
+    const loadAccount = async () => {
+      try {
+        const response = await fetch(
+          `${SB_URL}/rest/v1/user_profiles?user_id=eq.${encodeURIComponent(user.id)}&select=*&limit=1`,
+          { headers }
+        );
+        if (!response.ok) throw new Error(await response.text() || "Could not load account progress.");
+        let rows = await response.json();
+        let row = rows[0];
+
+        // A newly registered Auth UUID gets a fresh, empty progress row.
+        if (!row) {
+          const insertResponse = await fetch(`${SB_URL}/rest/v1/user_profiles`, {
+            method: "POST",
+            headers: { ...headers, Prefer: "return=representation" },
+            body: JSON.stringify({
+              user_id: user.id,
+              profile_name: user.email || "UPSC Aspirant",
+              target_exam: "UPSC CSE 2027",
+              daily_target: 50,
+              streak_days: 1,
+              last_login_date: new Date().toISOString().slice(0, 10),
+              history: {},
+              bookmarks: [],
+              review_ids: [],
+              notes: [],
+              mock_history: [],
+              total_practice_sec: 0,
+              today_practice_sec: 0,
+              practice_date: getLocalDateKey(),
+              longest_streak: 1,
+            }),
+          });
+          if (!insertResponse.ok) throw new Error(await insertResponse.text() || "Could not create your progress profile.");
+          rows = await insertResponse.json();
+          row = rows[0];
+        }
+
+        if (cancelled) return;
+        const today = new Date().toISOString().slice(0, 10);
+        const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+        const priorStreak = Number(row.streak_days || 0);
+        const nextStreak = row.last_login_date === today
+          ? priorStreak
+          : row.last_login_date === yesterday ? priorStreak + 1 : 1;
+        const nextLongest = Math.max(Number(row.longest_streak || 0), nextStreak);
+
+        setHistory(row.history && typeof row.history === "object" && !Array.isArray(row.history) ? row.history : {});
+        setBookmarks(Array.isArray(row.bookmarks) ? row.bookmarks : []);
+        setReviewIds(Array.isArray(row.review_ids) ? row.review_ids : []);
+        setNotes(Array.isArray(row.notes) ? row.notes : []);
+        setMockHistory(Array.isArray(row.mock_history) ? row.mock_history : []);
+        setTotalPracticeSec(Number(row.total_practice_sec || 0));
+        const localToday = getLocalDateKey();
+        const storedPracticeDate = row.practice_date || row.last_login_date || localToday;
+        setPracticeDate(localToday);
+        setTodayPracticeSec(storedPracticeDate === localToday ? Number(row.today_practice_sec || 0) : 0);
+        setStreak(nextStreak);
+        setLongestStreak(nextLongest);
+        setProfile({
+          ...(row.profile_data && typeof row.profile_data === "object" ? row.profile_data : {}),
+          name: row.profile_name || user.email || "UPSC Aspirant",
+          email: user.email || "",
+          targetExam: row.target_exam || "UPSC CSE 2027",
+          dailyTarget: Number(row.daily_target || 50),
+        });
+        setLoadedUserId(user.id);
+      } catch (error) {
+        if (!cancelled) setProgressError(error.message || "Unable to load your account progress.");
+      } finally {
+        if (!cancelled) setProgressLoading(false);
+      }
+    };
+
+    loadAccount();
+    return () => { cancelled = true; };
+  }, [authSession?.user?.id, authSession?.access_token]);
+
+  // Save progress only after the matching account row has finished loading.
+  // The UUID filter and RLS policy prevent cross-account writes.
+  useEffect(() => {
+    const userId = authSession?.user?.id;
+    const token = authSession?.access_token;
+    if (!userId || !token || loadedUserId !== userId || progressLoading || !SB_URL || !SB_KEY) return;
+
+    const timer = setTimeout(async () => {
+      setSavingMsg("Syncing...");
+      try {
+        const response = await fetch(
+          `${SB_URL}/rest/v1/user_profiles?user_id=eq.${encodeURIComponent(userId)}`,
+          {
+            method: "PATCH",
+            headers: {
+              apikey: SB_KEY,
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+              Prefer: "return=minimal",
+            },
+            body: JSON.stringify({
+              profile_name: profile.name || authSession.user.email || "UPSC Aspirant",
+              target_exam: profile.targetExam || "UPSC CSE 2027",
+              daily_target: Number(profile.dailyTarget || 50),
+              streak_days: streak,
+              last_login_date: new Date().toISOString().slice(0, 10),
+              history,
+              bookmarks,
+              review_ids: reviewIds,
+              notes,
+              mock_history: mockHistory,
+              total_practice_sec: totalPracticeSec,
+              today_practice_sec: todayPracticeSec,
+              practice_date: practiceDate,
+              longest_streak: longestStreak,
+              profile_data: profile,
+              updated_at: new Date().toISOString(),
+            }),
+          }
+        );
+        if (!response.ok) throw new Error(await response.text() || "Progress sync failed.");
+        setSavingMsg("Synced to account");
+      } catch (error) {
+        setSavingMsg(`Sync failed: ${error.message || "Please retry."}`);
+      }
+    }, 450);
+
+    return () => clearTimeout(timer);
+  }, [authSession?.user?.id, authSession?.access_token, loadedUserId, progressLoading, profile, history, bookmarks, reviewIds, notes, mockHistory, totalPracticeSec, todayPracticeSec, practiceDate, streak, longestStreak]);
+
+  // Count time spent in active practice and mock-test question screens.
+  // Time is buffered locally and written to the account row every 15 seconds,
+  // then any remainder is flushed when the quiz ends, the user leaves, or signs out.
+  const isPracticeTimerActive =
+    isLoggedIn &&
+    loadedUserId === authSession?.user?.id &&
+    !progressLoading &&
+    tab === "quiz" &&
+    !quizSummary &&
+    !testSubmitted;
+
+  useEffect(() => {
+    if (!isPracticeTimerActive) return undefined;
+    const timerId = window.setInterval(() => {
+      // Do not count time while the browser tab is in the background.
+      if (document.visibilityState === "visible") {
+        setPracticeSessionSec((seconds) => seconds + 1);
+      }
+    }, 1000);
+    return () => window.clearInterval(timerId);
+  }, [isPracticeTimerActive]);
+
+  // Reset the daily counter when the browser's local calendar day changes,
+  // even if the app stays open overnight while the user is not practising.
+  useEffect(() => {
+    const checkLocalDay = () => {
+      const localToday = getLocalDateKey();
+      if (practiceDate !== localToday) {
+        setPracticeDate(localToday);
+        setTodayPracticeSec(0);
+      }
+    };
+    const dayCheckId = window.setInterval(checkLocalDay, 30000);
+    return () => window.clearInterval(dayCheckId);
+  }, [practiceDate]);
+
+  useEffect(() => {
+    const addPracticeSeconds = (seconds) => {
+      if (seconds <= 0) return;
+      setTotalPracticeSec((total) => total + seconds);
+
+      // Keep today's counter separate from the lifetime total. If local midnight
+      // passed during a session, start the new day's counter at this batch.
+      const localToday = getLocalDateKey();
+      if (practiceDate !== localToday) {
+        setPracticeDate(localToday);
+        setTodayPracticeSec(seconds);
+      } else {
+        setTodayPracticeSec((today) => today + seconds);
+      }
+    };
+
+    if (isPracticeTimerActive && practiceSessionSec >= 15) {
+      addPracticeSeconds(15);
+      setPracticeSessionSec((seconds) => Math.max(0, seconds - 15));
+    } else if (!isPracticeTimerActive && practiceSessionSec > 0) {
+      addPracticeSeconds(practiceSessionSec);
+      setPracticeSessionSec(0);
+    }
+  }, [isPracticeTimerActive, practiceSessionSec, practiceDate]);
+
+  // Guest-safe derived values: never expose one account's progress to another.
   // Paginated Supabase loader: bypasses PostgREST's 1,000-row cap and scales past 30,000+ MCQs
   useEffect(() => {
     if (!SB_URL || !SB_KEY) return;
@@ -256,39 +503,12 @@ export default function App() {
   }, [tab, quizEndTime, quizSummary, testSubmitted, quizList, sessionAnswers]);
 
   const handleSaveProfile = async (updated) => {
-    setProfile(updated);
-    localStorage.setItem("upsc_profile", JSON.stringify(updated));
-    if (!SB_URL || !SB_KEY) {
-      setSavingMsg("Saved locally!");
-      setTimeout(() => setSavingMsg(""), 2000);
+    if (!authSession?.user?.id || loadedUserId !== authSession.user.id) {
+      setSavingMsg("Sign in and wait for your profile to load before saving.");
       return;
     }
-    try {
-      const res = await fetch(`${SB_URL}/rest/v1/user_profiles?on_conflict=profile_name`, {
-        method: "POST",
-        headers: {
-          apikey: SB_KEY,
-          Authorization: `Bearer ${authSession?.access_token || SB_KEY}`,
-          "Content-Type": "application/json",
-          Prefer: "resolution=merge-duplicates",
-        },
-        body: JSON.stringify({
-          profile_name: updated.name,
-          target_exam: updated.targetExam,
-          daily_target: updated.dailyTarget,
-          streak_days: streak,
-          history,
-          bookmarks,
-          review_ids: reviewIds,
-          notes,
-          updated_at: new Date().toISOString(),
-        }),
-      });
-      setSavingMsg(res.ok ? "Saved & synced!" : "Saved locally!");
-    } catch {
-      setSavingMsg("Saved locally!");
-    }
-    setTimeout(() => setSavingMsg(""), 2500);
+    setProfile((current) => ({ ...current, ...updated, email: authSession.user.email || current.email }));
+    setSavingMsg("Saving profile...");
   };
 
   const analytics = useMemo(() => {
@@ -567,6 +787,16 @@ export default function App() {
         </header>
 
         <main className="content-wrap">
+          {isLoggedIn && progressLoading && (
+            <div className="glass-panel" style={{ padding: "12px 16px", marginBottom: "12px", fontSize: "13px" }}>
+              Loading your account progress...
+            </div>
+          )}
+          {isLoggedIn && progressError && (
+            <div className="glass-panel" style={{ padding: "12px 16px", marginBottom: "12px", color: "#dc2626", fontSize: "13px" }}>
+              {progressError} Your personal progress is hidden until it can be loaded safely.
+            </div>
+          )}
           {tab === "home" && (
             <DashboardView
               history={visibleHistory}
@@ -602,7 +832,7 @@ export default function App() {
             <NotesView t={themeTokens} notes={visibleNotes} onSaveNotes={setNotes} />
           )}
 
-          {(tab === "analysis" || tab === "profile" || tab === "settings") && !isLoggedIn ? (
+          {(tab === "analysis" || tab === "profile" || tab === "settings") && (!isLoggedIn || loadedUserId !== authSession?.user?.id || !!progressError) ? (
             <div className="glass-panel page-enter" style={{ padding: "36px 24px", textAlign: "center", display: "grid", gap: "14px", justifyItems: "center" }}>
               <h2 style={{ fontSize: "20px", fontWeight: 800 }}>Sign in to view your progress</h2>
               <p style={{ fontSize: "13.5px", color: "var(--text-muted)", maxWidth: "420px" }}>
@@ -623,6 +853,10 @@ export default function App() {
               history={visibleHistory}
               bookmarks={visibleBookmarks}
               notes={visibleNotes}
+              mockHistory={loadedUserId === authSession?.user?.id ? mockHistory : []}
+              todayPracticeSec={loadedUserId === authSession?.user?.id ? todayPracticeSec + practiceSessionSec : 0}
+              totalPracticeSec={loadedUserId === authSession?.user?.id ? totalPracticeSec + practiceSessionSec : 0}
+              longestStreak={loadedUserId === authSession?.user?.id ? longestStreak : 0}
               savingMsg={savingMsg}
             />
           ) : null}
@@ -865,23 +1099,20 @@ export default function App() {
                               accuracy: attempted > 0 ? Math.round((correct / attempted) * 100) : 0,
                             });
                             if (quizMode === "test") {
-                              try {
-                                const prev = JSON.parse(localStorage.getItem("upsc_mock_history") || "[]");
-                                const record = {
-                                  config: { title: quizLabel, paper: isCsat ? "CSAT" : "GS", durationMin: quizDurationMin || 0 },
-                                  total: quizList.length,
-                                  correct,
-                                  incorrect,
-                                  unattempted: unanswered,
-                                  accuracy: attempted > 0 ? Math.round((correct / attempted) * 100) : 0,
-                                  score,
-                                  maxScore: quizList.length * pos,
-                                  negativeMarks: Number((incorrect * neg).toFixed(2)),
-                                  timeTakenSec: quizDurationMin ? Math.max(0, quizDurationMin * 60 - quizRemainingSec) : 0,
-                                  submittedAt: new Date().toISOString(),
-                                };
-                                localStorage.setItem("upsc_mock_history", JSON.stringify([record, ...prev].slice(0, 50)));
-                              } catch {}
+                              const record = {
+                                config: { title: quizLabel, paper: isCsat ? "CSAT" : "GS", durationMin: quizDurationMin || 0 },
+                                total: quizList.length,
+                                correct,
+                                incorrect,
+                                unattempted: unanswered,
+                                accuracy: attempted > 0 ? Math.round((correct / attempted) * 100) : 0,
+                                score,
+                                maxScore: quizList.length * pos,
+                                negativeMarks: Number((incorrect * neg).toFixed(2)),
+                                timeTakenSec: quizDurationMin ? Math.max(0, quizDurationMin * 60 - quizRemainingSec) : 0,
+                                submittedAt: new Date().toISOString(),
+                              };
+                              setMockHistory((prev) => [record, ...prev].slice(0, 50));
                             }
                             setQuizEndTime(null);
                             setShowEndConfirm(false);
@@ -917,11 +1148,9 @@ export default function App() {
       {showAuthModal && (
         <AuthView
           onAuthSuccess={(session) => {
+            clearAccountData();
             setAuthSession(session);
             setShowAuthModal(false);
-            if (session.user?.email) {
-              setProfile((prev) => ({ ...prev, email: session.user.email }));
-            }
           }}
           onClose={() => setShowAuthModal(false)}
         />

@@ -52,7 +52,10 @@ function formatTime(totalSeconds) {
   const s = Math.max(0, Math.floor(totalSeconds || 0));
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
-  return `${h}h ${m}m`;
+  const remainingSeconds = s % 60;
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m ${remainingSeconds}s`;
+  return `${remainingSeconds}s`;
 }
 
 export default function ProfileView({
@@ -62,6 +65,10 @@ export default function ProfileView({
   bookmarks = [],
   notes = [],
   streak = 0,
+  mockHistory = [],
+  todayPracticeSec = 0,
+  totalPracticeSec = 0,
+  longestStreak = 0,
   savingMsg = "",
 }) {
   const [showEdit, setShowEdit] = useState(false);
@@ -101,51 +108,27 @@ export default function ProfileView({
     setShowEdit(true);
   };
 
-  // Real data sources for Preparation Overview
+  // All statistics are supplied by App from the signed-in user's Supabase row.
+  // Do not read personal progress from browser localStorage.
   const stats = useMemo(() => {
-    let mockTests = [];
-    try {
-      const raw = JSON.parse(localStorage.getItem("upsc_mock_history") || "[]");
-      mockTests = Array.isArray(raw) ? raw : [];
-    } catch {
-      mockTests = [];
-    }
-
-    const totalMockCompleted = mockTests.length;
+    const safeMockTests = Array.isArray(mockHistory) ? mockHistory : [];
+    const totalMockCompleted = safeMockTests.length;
     const totalMcqAttempts = Object.keys(history || {}).length;
     const activeBookmarks = Array.isArray(bookmarks) ? bookmarks.length : 0;
     const activeNotes = Array.isArray(notes)
       ? notes.filter((n) => !n.archived).length
       : 0;
 
-    // Total active practice time derived from completed mock tests + saved practice seconds
-    const mockSeconds = mockTests.reduce(
-      (sum, t) => sum + (t.timeTakenSec || 0),
-      0
-    );
-    const savedPracticeSec = Number(
-      localStorage.getItem("upsc_total_practice_sec") || "0"
-    );
-    const totalPracticeSec = mockSeconds + savedPracticeSec;
-
-    // Longest streak persisted permanently
-    const savedLongest = Number(
-      localStorage.getItem("upsc_longest_streak") || "0"
-    );
-    const longestStreak = Math.max(savedLongest, streak || 0);
-    if (longestStreak > savedLongest) {
-      localStorage.setItem("upsc_longest_streak", String(longestStreak));
-    }
-
     return {
       totalMockCompleted,
       totalMcqAttempts,
       activeBookmarks,
       activeNotes,
-      totalPracticeSec,
-      longestStreak,
+      todayPracticeSec: Math.max(0, Number(todayPracticeSec || 0)),
+      totalPracticeSec: Math.max(0, Number(totalPracticeSec || 0)),
+      longestStreak: Math.max(Number(longestStreak || 0), Number(streak || 0)),
     };
-  }, [history, bookmarks, notes, streak]);
+  }, [history, bookmarks, notes, streak, mockHistory, todayPracticeSec, totalPracticeSec, longestStreak]);
 
   // Achievements computed strictly from real data
   const achievements = useMemo(() => {
@@ -460,7 +443,24 @@ export default function ProfileView({
             <h3 style={{ fontSize: "16px", fontWeight: 800, display: "flex", alignItems: "center", gap: "8px" }}>
               <Flame size={18} color="#ea580c" /> Learning Activity
             </h3>
-            <div className="profile-activity-grid">
+            <div
+              className="profile-activity-grid"
+              style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))", gap: "12px" }}
+            >
+              <div style={{ padding: "14px", borderRadius: "14px", background: "var(--surface-sub)", border: "1px solid var(--glass-border)", display: "flex", alignItems: "center", gap: "12px" }}>
+                <Clock size={26} color="#0d9488" />
+                <div>
+                  <div style={{ fontSize: "20px", fontWeight: 800 }}>{formatTime(stats.todayPracticeSec)}</div>
+                  <div style={{ fontSize: "11.5px", color: "var(--text-muted)", fontWeight: 600 }}>Today Time Spent</div>
+                </div>
+              </div>
+              <div style={{ padding: "14px", borderRadius: "14px", background: "var(--surface-sub)", border: "1px solid var(--glass-border)", display: "flex", alignItems: "center", gap: "12px" }}>
+                <Clock size={26} color="#0284c7" />
+                <div>
+                  <div style={{ fontSize: "20px", fontWeight: 800 }}>{formatTime(stats.totalPracticeSec)}</div>
+                  <div style={{ fontSize: "11.5px", color: "var(--text-muted)", fontWeight: 600 }}>Total Time Spent</div>
+                </div>
+              </div>
               <div style={{ padding: "14px", borderRadius: "14px", background: "var(--surface-sub)", border: "1px solid var(--glass-border)", display: "flex", alignItems: "center", gap: "12px" }}>
                 <Flame size={26} color="#ea580c" />
                 <div>
@@ -473,13 +473,6 @@ export default function ProfileView({
                 <div>
                   <div style={{ fontSize: "20px", fontWeight: 800 }}>{stats.longestStreak} {stats.longestStreak === 1 ? "Day" : "Days"}</div>
                   <div style={{ fontSize: "11.5px", color: "var(--text-muted)", fontWeight: 600 }}>Longest Streak</div>
-                </div>
-              </div>
-              <div style={{ padding: "14px", borderRadius: "14px", background: "var(--surface-sub)", border: "1px solid var(--glass-border)", display: "flex", alignItems: "center", gap: "12px" }}>
-                <Clock size={26} color="#0284c7" />
-                <div>
-                  <div style={{ fontSize: "20px", fontWeight: 800 }}>{formatTime(stats.totalPracticeSec)}</div>
-                  <div style={{ fontSize: "11.5px", color: "var(--text-muted)", fontWeight: 600 }}>Total Practice Time</div>
                 </div>
               </div>
             </div>
