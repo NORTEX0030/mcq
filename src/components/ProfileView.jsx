@@ -69,10 +69,16 @@ export default function ProfileView({
   todayPracticeSec = 0,
   totalPracticeSec = 0,
   longestStreak = 0,
+  accountEmail = "",
+  onDeleteAccount,
+  deletingAccount = false,
   savingMsg = "",
 }) {
   const [showEdit, setShowEdit] = useState(false);
   const [formError, setFormError] = useState("");
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleteConfirmationEmail, setDeleteConfirmationEmail] = useState("");
+  const [deleteError, setDeleteError] = useState("");
   const fileInputRef = useRef(null);
 
   // Local editable form state synced when modal opens
@@ -579,6 +585,96 @@ export default function ProfileView({
           })}
         </div>
       </section>
+
+      {/* Account deletion: server verifies the current session and uses a server-only admin key. */}
+      <section
+        className="glass-panel"
+        style={{
+          padding: "20px",
+          display: "grid",
+          gap: "10px",
+          border: "1px solid rgba(220,38,38,0.35)",
+        }}
+      >
+        <h3 style={{ fontSize: "16px", fontWeight: 800, color: "#dc2626", display: "flex", alignItems: "center", gap: "8px" }}>
+          <Trash2 size={18} /> Danger Zone
+        </h3>
+        <p style={{ fontSize: "12.5px", color: "var(--text-muted)", lineHeight: 1.6 }}>
+          Permanently delete this account and its preparation data, including MCQ history, bookmarks, mock tests, notes, streaks and practice time. The shared MCQ question bank will not be deleted. This action cannot be undone.
+        </p>
+        <div>
+          <button
+            type="button"
+            className="glass-btn"
+            onClick={() => {
+              setDeleteConfirmationEmail("");
+              setDeleteError("");
+              setShowDeleteConfirm(true);
+            }}
+            disabled={!accountEmail || deletingAccount}
+            style={{ color: "#dc2626", border: "1px solid rgba(220,38,38,0.45)" }}
+          >
+            <Trash2 size={14} /> Delete Account
+          </button>
+        </div>
+      </section>
+
+      {showDeleteConfirm && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 100, background: "rgba(15,23,42,0.72)", backdropFilter: "blur(7px)", display: "flex", alignItems: "center", justifyContent: "center", padding: "16px" }}>
+          <form
+            className="glass-panel"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              setDeleteError("");
+              if (deleteConfirmationEmail.trim().toLowerCase() !== accountEmail.trim().toLowerCase()) {
+                setDeleteError("Enter the signed-in email address exactly to confirm deletion.");
+                return;
+              }
+              const result = await onDeleteAccount?.(deleteConfirmationEmail.trim());
+              if (!result?.success) setDeleteError(result?.error || "Account deletion failed. Please retry.");
+            }}
+            style={{ width: "100%", maxWidth: "480px", padding: "24px", display: "grid", gap: "14px" }}
+          >
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" }}>
+              <h3 style={{ fontSize: "18px", fontWeight: 800, color: "#dc2626" }}>Permanently delete account?</h3>
+              <button type="button" onClick={() => setShowDeleteConfirm(false)} disabled={deletingAccount} className="glass-btn" style={{ padding: "6px" }} aria-label="Close delete account dialog">
+                <X size={16} />
+              </button>
+            </div>
+            <p style={{ fontSize: "13px", color: "var(--text-muted)", lineHeight: 1.6 }}>
+              This permanently removes your Supabase login and the associated user profile/progress row. Your MCQ question bank is separate and will remain untouched. You cannot undo this action.
+            </p>
+            <div style={{ display: "grid", gap: "6px" }}>
+              <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-muted)" }}>Type your account email to confirm: {accountEmail}</label>
+              <input
+                type="email"
+                autoComplete="off"
+                value={deleteConfirmationEmail}
+                onChange={(event) => setDeleteConfirmationEmail(event.target.value)}
+                placeholder="Enter your account email"
+                disabled={deletingAccount}
+                style={{ width: "100%", padding: "10px 12px", borderRadius: "10px", border: "1px solid var(--glass-border)", background: "var(--glass-bg-strong)", color: "var(--text-main)" }}
+              />
+            </div>
+            {deleteError && (
+              <div role="alert" style={{ padding: "9px 12px", borderRadius: "9px", background: "rgba(220,38,38,0.12)", color: "#dc2626", fontSize: "12.5px", fontWeight: 700 }}>
+                {deleteError}
+              </div>
+            )}
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", flexWrap: "wrap" }}>
+              <button type="button" onClick={() => setShowDeleteConfirm(false)} disabled={deletingAccount} className="glass-btn">Cancel</button>
+              <button
+                type="submit"
+                disabled={deletingAccount || deleteConfirmationEmail.trim().toLowerCase() !== accountEmail.trim().toLowerCase()}
+                className="glass-btn"
+                style={{ background: "#dc2626", color: "#fff", border: "1px solid #dc2626", opacity: deletingAccount ? 0.7 : 1 }}
+              >
+                <Trash2 size={14} /> {deletingAccount ? "Deleting account..." : "Permanently Delete"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Edit Profile Modal */}
       {showEdit && (

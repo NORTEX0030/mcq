@@ -38,6 +38,23 @@ const getLocalDateKey = () => {
   return `${year}-${month}-${day}`;
 };
 
+// Remove data written by older builds that stored progress globally in this browser.
+// Current account progress is stored only in Supabase under auth.users.id.
+const clearLegacyProgressStorage = () => {
+  [
+    "upsc_profile",
+    "upsc_history",
+    "upsc_bookmarks_v2",
+    "upsc_review_v2",
+    "upsc_notes",
+    "upsc_mock_history",
+    "upsc_total_practice_sec",
+    "upsc_streak",
+    "upsc_last_login",
+    "upsc_longest_streak",
+  ].forEach((key) => localStorage.removeItem(key));
+};
+
 // Helper: Match any subject card name against all valid SQL/local subject variants
 const filterQuestionsBySubject = (allQuestions, subjectName, matchList) => {
   const allowed =
@@ -106,6 +123,7 @@ export default function App() {
   const [progressLoading, setProgressLoading] = useState(false);
   const [progressError, setProgressError] = useState("");
   const [loadedUserId, setLoadedUserId] = useState(null);
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   const [streak, setStreak] = useState(0);
   const [longestStreak, setLongestStreak] = useState(0);
@@ -146,10 +164,106 @@ export default function App() {
     setQuizSummary(null);
   };
 
+  // Exchange the one-time Supabase refresh token for a fresh access/refresh pair.
+  // Supabase rotates refresh tokens, so always persist the returned pair.
+  const refreshAuthSession = async (currentSession) => {
+    const refreshToken = currentSession?.refresh_token;
+    if (!refreshToken || !SB_URL || !SB_KEY) {
+      throw new Error("Your login session has expired. Sign out and sign in again.");
+    }
+
+    const refreshResponse = await fetch(`${SB_URL}/auth/v1/token?grant_type=refresh_token`, {
+      method: "POST",
+      headers: {
+        apikey: SB_KEY,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ refresh_token: refreshToken }),
+    });
+
+    let refreshed = {};
+    try { refreshed = await refreshResponse.json(); } catch { /* Non-JSON response */ }
+    if (!refreshResponse.ok || !refreshed.access_token) {
+      throw new Error(
+        refreshed.error_description || refreshed.msg ||
+        "Your login session has expired. Sign out and sign in again."
+      );
+    }
+
+    const nextSession = {
+      access_token: refreshed.access_token,
+      refresh_token: refreshed.refresh_token || refreshToken,
+      user: refreshed.user || currentSession.user,
+      expires_at: Date.now() + Number(refreshed.expires_in || 3600) * 1000,
+    };
+    localStorage.setItem("upsc_auth_session", JSON.stringify(nextSession));
+    setAuthSession(nextSession);
+    return nextSession;
+  };
+
+  const handleDeleteAccount = async (confirmationEmail) => {
+    if (!authSession?.access_token || !authSession?.user?.email) {
+      return { success: false, error: "Your session is missing. Sign in again and retry." };
+    }
+
+    setDeletingAccount(true);
+    try {
+      const sendDeleteRequest = async (session) => {
+        const response = await fetch("/api/delete-account", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session.access_token}`,
+          },
+          body: JSON.stringify({ confirmationEmail }),
+        });
+
+        let result = {};
+        try { result = await response.json(); } catch { /* Non-JSON error response */ }
+        if (!response.ok) {
+          const requestError = new Error(result.error || `Account deletion failed (HTTP ${response.status}).`);
+          requestError.status = response.status;
+          throw requestError;
+        }
+        return result;
+      };
+
+      let deletionResult;
+      try {
+        deletionResult = await sendDeleteRequest(authSession);
+      } catch (firstError) {
+        // The existing UI stores a refresh token but does not auto-refresh the
+        // short-lived access token. Retry only when the API rejects that token.
+        if (firstError.status !== 401 || !authSession.refresh_token) throw firstError;
+        const refreshedSession = await refreshAuthSession(authSession);
+        deletionResult = await sendDeleteRequest(refreshedSession);
+      }
+
+      // The server has deleted auth.users; ON DELETE CASCADE removes user_profiles.
+      // Clear this browser immediately so no stale account data remains in memory/storage.
+      localStorage.removeItem("upsc_auth_session");
+      clearLegacyProgressStorage();
+      clearAccountData();
+      setAuthSession(null);
+      setShowAuthModal(false);
+      setTab("home");
+      setQuizList([]);
+      setQuizEndTime(null);
+      setQuizDurationMin(null);
+      setSavingMsg("");
+      return { success: true, message: deletionResult.message };
+    } catch (error) {
+      return { success: false, error: error.message || "Unable to delete the account. Please retry." };
+    } finally {
+      setDeletingAccount(false);
+    }
+  };
+
   const handleSignOut = async () => {
     const token = authSession?.access_token;
     // Clear this browser's account state immediately; the server session is revoked too.
     localStorage.removeItem("upsc_auth_session");
+    clearLegacyProgressStorage();
     clearAccountData();
     setAuthSession(null);
     if (SB_URL && SB_KEY && token) {
@@ -857,6 +971,9 @@ export default function App() {
               todayPracticeSec={loadedUserId === authSession?.user?.id ? todayPracticeSec + practiceSessionSec : 0}
               totalPracticeSec={loadedUserId === authSession?.user?.id ? totalPracticeSec + practiceSessionSec : 0}
               longestStreak={loadedUserId === authSession?.user?.id ? longestStreak : 0}
+              accountEmail={authSession?.user?.email || ""}
+              onDeleteAccount={handleDeleteAccount}
+              deletingAccount={deletingAccount}
               savingMsg={savingMsg}
             />
           ) : null}
